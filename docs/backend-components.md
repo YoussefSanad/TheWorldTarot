@@ -173,6 +173,7 @@ Thin by policy. Anything that is a rule lives in an action or a service.
 | `OrderLine` | `order_lines` | |
 | `Reading` | `readings` | Somebody asked a question and is waiting. Exists from the asking, never before |
 | `Gift` | `gifts` | A reading bought for somebody who has not asked yet. A row here is a liability, not a purchase |
+| `ReadingLink` | `reading_links` | A paid One Card line's way back to its reading, and its deck fixed at settlement. Added 27 December 2026, #141. Nothing writes it until #142 |
 
 ### Products
 
@@ -246,13 +247,30 @@ Added by the gifting epic, `docs/adr/0004-a-reading-is-a-row-of-its-own.md`. **A
 
 ```
 readings
-  order_line_id              restrictOnDelete, deliberately not unique
+  order_line_id              restrictOnDelete, ~~deliberately not unique~~ unique since 27 December 2026 (#141, ADR 0007): the One Card pick promises a repeat ask returns the same reading
   gift_id                    nullable, restrictOnDelete. Null is a line somebody bought for themselves
   question                   nullable, the question of record
   querent_email              captured, never joined: a gift's querent gets no customers row
   querent_name               nullable
   asked_at                   when the clock starts
   delivered_at               nullable
+  status                     ReadingStatus, default by_hand: pending, writing, ready, by_hand (#141)
+  locale                     nullable, the language an AI reading is written in
+  text                       jsonb, nullable: { card, answer[], carry }, plain text
+  writer, voice_version      nullable, which ReadingWriter wrote it and in which voice
+  claimed_at, written_at, failed_at   nullable, the writer job's lifecycle (#144)
+
+reading_links                (#141, written by #142)
+  order_line_id              unique, restrictOnDelete. One link per paid One Card line
+  token                      string(64), unique. ReadingLink::mintToken(), 48 random characters
+  deck                       jsonb, not null: [{ card_id, reversed }] in wheel order, [] when no card had a film
+
+reading_cards                (#141, written by #145)
+  reading_id                 cascadeOnDelete
+  card_id                    restrictOnDelete. The panel soft deletes cards, and Reading::cards() includes them
+  ordinal                    unique with reading_id. Always 0 for One Card
+  reversed                   default false
+  deck_position              nullable, the wheel position picked
 
 gifts
   order_line_id              unique, restrictOnDelete. One line is one thing bought once

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Due;
 use App\Enums\ProductKey;
+use App\Enums\ReadingStatus;
 use Carbon\CarbonInterface;
 use Database\Factories\ReadingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * Somebody asked a question, and is waiting for the answer.
@@ -23,18 +25,43 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Two moments create one and they are the same moment in different clothes.
  * Settlement, for a line nobody gifted, and redemption, for a line somebody
  * did. `AskForReading` is the only writer of either.
+ *
+ * **For the One Card Reading there is a third, and it replaces settlement: the
+ * pick** (ADR 0007 (#140), 27 December 2026).
+ * A paid One Card line holds a `ReadingLink` and no reading until the buyer
+ * picks a card, and `readings.order_line_id` is unique from #141, so a line is
+ * asked about at most once whichever road asks.
  */
-#[Fillable(['order_line_id', 'gift_id', 'question', 'querent_email', 'querent_name', 'asked_at'])]
+#[Fillable([
+    'order_line_id', 'gift_id', 'question', 'querent_email', 'querent_name', 'asked_at',
+    'status', 'locale', 'text', 'writer', 'voice_version', 'claimed_at', 'written_at', 'failed_at',
+])]
 class Reading extends Model
 {
     /** @use HasFactory<ReadingFactory> */
     use HasFactory;
+
+    /**
+     * The column's own default, repeated so a reading created in this process
+     * answers its status before it is read back. The migration is the authority
+     * and carries the argument: every reading written so far is by hand.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'status' => ReadingStatus::ByHand->value,
+    ];
 
     protected function casts(): array
     {
         return [
             'asked_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'status' => ReadingStatus::class,
+            'text' => 'array',
+            'claimed_at' => 'datetime',
+            'written_at' => 'datetime',
+            'failed_at' => 'datetime',
         ];
     }
 
@@ -230,6 +257,30 @@ class Reading extends Model
                     .($direction === 'desc' ? 'desc' : 'asc'),
                 $bindings,
             );
+    }
+
+    /**
+     * The cards this reading was drawn with, in spread order.
+     *
+     * **None is a valid answer**: a One Card reading whose deck was empty goes
+     * to Jennifer with nothing drawn, and a hand-written reading has no cards
+     * here until the panel fulfillment milestone writes them.
+     *
+     * **Soft deleted cards included.** The panel soft deletes a card, and the
+     * reading link works forever, so a reading keeps answering the card it was
+     * drawn with whatever happens to the card in the catalogue afterwards.
+     *
+     * On the pivot: `ordinal` (always 0 for One Card), `reversed`, and
+     * `deck_position`, the wheel position picked, null on a card Jennifer chose.
+     *
+     * @return BelongsToMany<Card, $this>
+     */
+    public function cards(): BelongsToMany
+    {
+        return $this->belongsToMany(Card::class, 'reading_cards')
+            ->withPivot(['ordinal', 'reversed', 'deck_position'])
+            ->orderByPivot('ordinal')
+            ->withTrashed();
     }
 
     /**
