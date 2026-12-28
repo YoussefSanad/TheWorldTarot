@@ -32,9 +32,6 @@ class ReadingFactory extends Factory
     }
 
     /**
-     * Written and sent.
-     */
-    /**
      * An AI reading just asked for, waiting for a worker to claim it.
      */
     public function pending(): static
@@ -87,6 +84,9 @@ class ReadingFactory extends Factory
         return $this->state(fn (): array => ['status' => ReadingStatus::ByHand]);
     }
 
+    /**
+     * Written and sent.
+     */
     public function delivered(): static
     {
         return $this->state(fn (): array => ['delivered_at' => now()]);

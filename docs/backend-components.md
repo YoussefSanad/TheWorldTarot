@@ -247,7 +247,7 @@ Added by the gifting epic, `docs/adr/0004-a-reading-is-a-row-of-its-own.md`. **A
 
 ```
 readings
-  order_line_id              restrictOnDelete, unique since 27 December 2026, #141, ADR 0007 (until then deliberately not unique): the One Card pick promises a repeat ask returns the same reading
+  order_line_id              restrictOnDelete, ~~deliberately not unique~~ unique since 27 December 2026 (#141, ADR 0007): the One Card pick promises a repeat ask returns the same reading
   gift_id                    nullable, restrictOnDelete. Null is a line somebody bought for themselves
   question                   nullable, the question of record
   querent_email              captured, never joined: a gift's querent gets no customers row

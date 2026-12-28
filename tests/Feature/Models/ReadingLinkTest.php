@@ -97,16 +97,18 @@ it('reads the deck back in the order it was stored, and answers its size and eac
 
     // The index in the array is the wheel position. A deck that came back
     // reordered would give a different card for the same pick, which is the
-    // one thing decision 2 of #139 rules out.
-    expect($link->deck)->toBe([
+    // one thing decision 2 of #139 rules out. `toEqual` because jsonb keeps no
+    // object key order; the list's own order is still compared position by
+    // position, which is the part that matters.
+    expect($link->deck)->toEqual([
         ['card_id' => $star->id, 'reversed' => true],
         ['card_id' => $fool->id, 'reversed' => false],
         ['card_id' => $moon->id, 'reversed' => true],
     ])
         ->and($link->deckSize())->toBe(3)
-        ->and($link->cardAt(0))->toBe(['card_id' => $star->id, 'reversed' => true])
-        ->and($link->cardAt(1))->toBe(['card_id' => $fool->id, 'reversed' => false])
-        ->and($link->cardAt(2))->toBe(['card_id' => $moon->id, 'reversed' => true]);
+        ->and($link->cardAt(0))->toEqual(['card_id' => $star->id, 'reversed' => true])
+        ->and($link->cardAt(1))->toEqual(['card_id' => $fool->id, 'reversed' => false])
+        ->and($link->cardAt(2))->toEqual(['card_id' => $moon->id, 'reversed' => true]);
 });
 
 it('refuses a position outside the deck rather than answering a card', function () {
@@ -155,7 +157,8 @@ it('makes a deck of the size asked for, from cards that exist', function () {
     expect($link->deckSize())->toBe(5);
 
     foreach ($link->deck as $entry) {
-        expect(array_keys($entry))->toBe(['card_id', 'reversed'])
+        expect($entry)->toHaveKeys(['card_id', 'reversed'])
+            ->and($entry)->toHaveCount(2)
             ->and(Card::whereKey($entry['card_id'])->exists())->toBeTrue()
             ->and($entry['reversed'])->toBeBool();
     }

@@ -72,7 +72,7 @@ it('refuses to make order lines unique while one already has two readings, and n
     // migration stops before touching anything and says which line, rather
     // than failing on a constraint name somebody then has to look up.
     expect(fn () => theOneCardMigration()->up())
-        ->toThrow(RuntimeException::class, (string) $twice->id);
+        ->toThrow(RuntimeException::class, 'more than one reading: '.$twice->id.'.');
 });
 
 it('gives a reading written without a status the status by hand', function () {

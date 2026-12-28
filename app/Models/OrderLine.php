@@ -124,16 +124,6 @@ class OrderLine extends Model
     }
 
     /**
-     * The present this line was bought as, if it was bought as one.
-     *
-     * **Null is a line somebody bought for themselves**, which is most of them.
-     * One line is one thing bought once, so there is at most one, and the
-     * unique index on `gifts.order_line_id` is what holds that rather than this
-     * relation.
-     *
-     * @return HasOne<Gift, $this>
-     */
-    /**
      * The reading link minted for this line at settlement, if it is a paid One
      * Card line. #141, ADR 0007 (#140).
      *
@@ -144,6 +134,16 @@ class OrderLine extends Model
         return $this->hasOne(ReadingLink::class);
     }
 
+    /**
+     * The present this line was bought as, if it was bought as one.
+     *
+     * **Null is a line somebody bought for themselves**, which is most of them.
+     * One line is one thing bought once, so there is at most one, and the
+     * unique index on `gifts.order_line_id` is what holds that rather than this
+     * relation.
+     *
+     * @return HasOne<Gift, $this>
+     */
     public function gift(): HasOne
     {
         return $this->hasOne(Gift::class);

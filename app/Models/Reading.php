@@ -49,7 +49,7 @@ class Reading extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'status' => 'by_hand',
+        'status' => ReadingStatus::ByHand->value,
     ];
 
     protected function casts(): array
@@ -260,12 +260,6 @@ class Reading extends Model
     }
 
     /**
-     * Whether somebody was given this rather than buying it.
-     *
-     * The querent of a gift never chose the reading they are holding, and has
-     * never heard from us before. The list marks them for that reason.
-     */
-    /**
      * The cards this reading was drawn with, in spread order.
      *
      * **None is a valid answer**: a One Card reading whose deck was empty goes
@@ -289,6 +283,12 @@ class Reading extends Model
             ->withTrashed();
     }
 
+    /**
+     * Whether somebody was given this rather than buying it.
+     *
+     * The querent of a gift never chose the reading they are holding, and has
+     * never heard from us before. The list marks them for that reason.
+     */
     public function isAGift(): bool
     {
         return $this->gift_id !== null;
