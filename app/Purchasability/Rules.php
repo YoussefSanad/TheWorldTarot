@@ -118,8 +118,9 @@ final class Rules
      * because grantViewingRoomAccess keeps the first date on purpose, so it is
      * money taken for a refund conversation.
      *
-     * This rule and the two after it follow a product's fulfillment rather than
-     * its key, which is the same question MarkOrderPaid asks when it decides
+     * ~~This rule and the two after it~~ This rule and the two pass rules
+     * after it (reworded 28 December 2026, #151 put a rule between them)
+     * follow a product's fulfillment rather than its key, which is the same question MarkOrderPaid asks when it decides
      * whether to grant access. None of them has to learn about a second
      * access-granting product if one arrives.
      */
@@ -130,6 +131,34 @@ final class Rules
             field: 'quantity',
             words: 'One of these is all anybody can hold.',
             fault: fn (Line $line): string => "Cannot place an order for more than one [{$line->key}].",
+        );
+    }
+
+    /**
+     * And one of anything else on a line, #151.
+     *
+     * **A line is one thing bought once, because settlement delivers one.**
+     * `MarkOrderPaid` asks one reading per line through `AskForReading` and
+     * mints one gift per line (`gifts.order_line_id` is unique), whatever the
+     * quantity. So until 28 December 2026 `"quantity": 3` on a reading charged
+     * three and delivered one. Two of something is two lines, each fulfilled on
+     * its own, which the website already sends.
+     *
+     * Below the pass's own rule, and the order is the decision: both hang on
+     * `quantity`, at most one refusal per field is spoken, and somebody asking
+     * for two passes is told the truer reason, that nobody can hold two.
+     *
+     * Asks nothing of the product, so it cannot miss a product kind added
+     * later. That is also why it is not stated on fulfillment as the pass
+     * rules are: there is no kind a line may hold several of.
+     */
+    public static function oneOfAnythingPerLine(): Rule
+    {
+        return Rule::make(
+            met: fn (Line $line): bool => $line->quantity <= 1,
+            field: 'quantity',
+            words: 'Each line is one of these. Add another line for a second.',
+            fault: fn (Line $line): string => "Cannot place an order for {$line->quantity} of [{$line->key}] on one line.",
         );
     }
 
