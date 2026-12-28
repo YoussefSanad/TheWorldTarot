@@ -24,8 +24,9 @@ return new class extends Migration
      * standing if the row lock in #145 is ever wrong. M7 asked for the same key
      * in August ("idempotency is keyed to the order line, not the order"). One
      * line is one reading for every product: the three written readings are
-     * asked once at settlement or once at redemption, and One Card lines take
-     * quantity 1 from #142.
+     * asked once at settlement or once at redemption, and ~~One Card lines take
+     * quantity 1 from #142~~ every line takes quantity 1 from #151 (28 December
+     * 2026).
      */
     public function up(): void
     {

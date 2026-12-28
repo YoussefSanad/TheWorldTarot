@@ -64,6 +64,7 @@ final class Purchasability
 
             Rules::aGiftOnlyWhereOneIsAccepted(),
             Rules::oneAccessGrantPerLine(),
+            Rules::oneOfAnythingPerLine(),
             Rules::oneAccessGrantPerBasket(),
             Rules::notAlreadyHeld(),
         );

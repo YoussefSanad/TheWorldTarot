@@ -111,8 +111,11 @@ it('records an order, and does not pretend it has been paid for', function (): v
 });
 
 it('totals an order from its lines', function (): void {
+    // ~~One line at quantity 2~~ Two lines since #151 (28 December 2026): a
+    // line is one thing, and quantity 2 is now a 422 on lines.0.quantity.
     $response = placeOrder([
-        ['product' => readingKey(), 'quantity' => 2],
+        ['product' => readingKey()],
+        ['product' => readingKey()],
     ]);
 
     requireSellable($response, readingKey());
@@ -120,9 +123,8 @@ it('totals an order from its lines', function (): void {
     expect($response->getStatusCode())->toBe(201);
 
     $order = Target::json($response);
-    $line = $order['lines'][0];
 
-    expect($order['total_amount'])->toBe($line['unit_amount'] * $line['quantity']);
+    expect($order['total_amount'])->toBe(array_sum(array_column($order['lines'], 'unit_amount')));
 });
 
 it('does not tell the buyer whose order it is', function (): void {

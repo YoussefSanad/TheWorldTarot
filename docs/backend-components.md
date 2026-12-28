@@ -322,6 +322,7 @@ Two small declarative engines carry the rules that would otherwise be scattered 
 - priced at something above zero
 - a question only where the product takes one
 - one access grant per line
+- one of anything per line (quantity 1 on every product, since #151, 28 December 2026)
 - one access grant per basket
 - not already held
 
