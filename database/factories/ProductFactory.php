@@ -44,10 +44,13 @@ class ProductFactory extends Factory
             'allows_question' => true,
 
             // From the catalogue rather than a flat true, because the four
-            // readings do not agree: `one-card` takes a question and cannot be
-            // gifted. A factory that flattened this would make the one product
-            // that proves the two fields are independent behave like the three
-            // that do not.
+            // readings do not agree: `one-card` cannot be gifted. ~~It takes a
+            // question and cannot be gifted. A factory that flattened this
+            // would make the one product that proves the two fields are
+            // independent behave like the three that do not.~~ Struck 28
+            // December 2026, #142: `one-card` takes no question at checkout
+            // now. `allows_question` above stays a flat true and `fulfillment`
+            // a flat `ManualPdf`, for the reason `oneCard()` below gives.
             //
             // **Off the final key and not `$key`.** Almost every caller
             // overrides the key, and the rotation above has already chosen a
@@ -119,6 +122,31 @@ class ProductFactory extends Factory
             'allows_question' => false,
             'is_giftable' => false,
             'name' => ['en' => ProductKey::ViewingRoomPass->defaultName()],
+        ]);
+    }
+
+    /**
+     * The One Card Reading as the catalogue sells it since #142: an AI reading
+     * that takes no question at checkout and cannot be gifted.
+     *
+     * **A state rather than derived from the key in `definition()`**, unlike
+     * `is_giftable`. The rotation above is process-wide, so an unkeyed
+     * `Product::factory()->create()` lands on `one-card` one call in four
+     * depending on how many products the run made before it. Deriving
+     * `fulfillment` from the key would turn that product into an AI reading by
+     * test order, and every test that settles an unkeyed product expecting a
+     * reading written by hand (`MarkOrderPaidTest` among them) would pass or
+     * fail by where it sits in the run. So an unkeyed or keyed product stays a
+     * reading written by hand, and a test about the real One Card asks for it
+     * by name here.
+     */
+    public function oneCard(): static
+    {
+        return $this->state(fn () => [
+            'key' => ProductKey::OneCard,
+            'fulfillment' => Fulfillment::AiReading,
+            'allows_question' => false,
+            'is_giftable' => false,
         ]);
     }
 

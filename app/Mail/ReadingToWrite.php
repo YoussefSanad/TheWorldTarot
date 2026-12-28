@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Enums\HandOverReason;
 use App\Enums\Sender;
 use App\Models\Order;
 use App\Models\Reading;
@@ -47,11 +48,19 @@ class ReadingToWrite extends QueuedMail
      * hand, and the first attempt fatalled inside the mailable rather than at
      * the call that got it wrong.
      *
+     * **The reason is set only when a One Card reading came to her by hand**,
+     * #142, through `HandReadingToJennifer`. An ordinary asking has none and
+     * reads exactly as it did. It is printed in her words as the first thing
+     * under the header, because it is the one thing that tells her this was
+     * meant to be written for her and was not.
+     *
      * @param  Collection<int, Reading>  $readings  What was asked in this one instant
+     * @param  ?HandOverReason  $reason  Why a One Card reading is hers to write, or null for an ordinary asking
      */
     public function __construct(
         public readonly Order $order,
         public readonly Collection $readings,
+        public readonly ?HandOverReason $reason = null,
     ) {}
 
     protected function sender(): Sender
@@ -68,8 +77,18 @@ class ReadingToWrite extends QueuedMail
     {
         return new Content(text: 'mail.reading-to-write', with: [
             'order' => $this->order,
-            'readings' => $this->readings->loadMissing('orderLine.product'),
+            // The cards too, so a One Card reading handed over after its pick
+            // says which card was drawn which way up. Hand-written readings
+            // have none, and print nothing for them. **The reading's `text`
+            // is never handed to the view**: the view reads named columns
+            // only, and the words of a reading are never emailed (ADR 0007).
+            'readings' => $this->readings->loadMissing('orderLine.product', 'cards'),
             'from' => $this->whoItIsFrom(),
+
+            // **`handedOverBecause` and not `reason`**, which is this class's
+            // public property and would win the key over `with:`, the trap
+            // `ReadingOnItsWay` documents for `$reading`.
+            'handedOverBecause' => $this->reason?->inWords(),
         ]);
     }
 

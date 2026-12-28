@@ -101,6 +101,14 @@
                 immediately above a box naming the reading reads as a stutter.
               --}}
               <tr><td align="center" class="white body" style="padding:10px 24px 0 24px;font-family:'Gill Sans', 'Gill Sans MT', 'GillSans', Calibri, 'Trebuchet MS', 'Segoe UI', Candara, Arial, sans-serif;font-size:16px;line-height:22px;letter-spacing:0.03em;color:#FFFFFF;">You have asked for a reading, and it is being written for you.</td></tr>
+@if ($finishedByHand)
+              {{--
+                A One Card reading that went to Jennifer, #142, and the same
+                line the text part carries. Nothing about why: by hand is never
+                shown to the buyer as an error.
+              --}}
+              <tr><td align="center" class="white body" style="padding:10px 24px 0 24px;font-family:'Gill Sans', 'Gill Sans MT', 'GillSans', Calibri, 'Trebuchet MS', 'Segoe UI', Candara, Arial, sans-serif;font-size:16px;line-height:22px;letter-spacing:0.03em;color:#FFFFFF;">Jennifer is finishing your reading personally.</td></tr>
+@endif
 
               {{--
                 The gold box, and one of them, because one question is one

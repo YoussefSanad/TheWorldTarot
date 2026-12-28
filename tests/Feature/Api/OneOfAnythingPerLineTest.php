@@ -29,7 +29,12 @@ beforeEach(function () {
 
 function onSale(string $key): Product
 {
-    $factory = ProductKey::from($key)->fulfillment() === Fulfillment::AccessGrant ? Product::factory()->pass() : Product::factory();
+    $factory = match (ProductKey::from($key)->fulfillment()) {
+        Fulfillment::AccessGrant => Product::factory()->pass(),
+        // The catalogue's own One Card since #142: an AI reading.
+        Fulfillment::AiReading => Product::factory()->oneCard(),
+        default => Product::factory(),
+    };
 
     return $factory->create([
         'key' => $key,
@@ -50,10 +55,13 @@ function aBasketOf(array $lines): array
     ];
 }
 
-// One per fulfilment kind the catalogue has today: the four readings are
-// `ManualPdf` and the pass is `AccessGrant`. #142 adds `AiReading` to this list.
+// One per fulfilment kind the catalogue has today: ~~the four readings are
+// `ManualPdf`~~ three readings are `ManualPdf`, `one-card` is `AiReading` since
+// #142 (28 December 2026), and the pass is `AccessGrant`. #142 replaced the
+// `one-card` row rather than adding one, because a `one-card` written by hand
+// is no longer a product the catalogue sells.
 dataset('every kind of product', [
-    'a reading written by hand (one-card)' => ['one-card', Fulfillment::ManualPdf],
+    'an AI reading (one-card)' => ['one-card', Fulfillment::AiReading],
     'a reading written by hand (three-card)' => ['three-card', Fulfillment::ManualPdf],
     'a reading written by hand (month-ahead)' => ['month-ahead', Fulfillment::ManualPdf],
     'a reading written by hand (in-depth)' => ['in-depth', Fulfillment::ManualPdf],

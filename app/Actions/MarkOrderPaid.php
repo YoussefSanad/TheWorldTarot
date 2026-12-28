@@ -2,17 +2,22 @@
 
 namespace App\Actions;
 
+use App\Contracts\FilmSource;
 use App\Enums\Fulfillment;
+use App\Enums\HandOverReason;
 use App\Enums\OrderStatus;
 use App\Enums\PasswordLink;
 use App\Enums\ProductKey;
 use App\Mail\GiftToRedeem;
 use App\Mail\OrderPaid;
 use App\Mail\SetPasswordLink;
+use App\Models\Card;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\ReadingLink;
 use App\Payments\OrderBelongsToNobody;
+use App\Support\DeckShuffler;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -59,6 +64,11 @@ class MarkOrderPaid
     public function __construct(
         private readonly MarkOrderFulfilled $markFulfilled,
         private readonly AskForReading $askForReading,
+        // The three below are the One Card's, #142. The film source is bound
+        // to this class contextually from `config/reading.php`.
+        private readonly FilmSource $films,
+        private readonly DeckShuffler $shuffler,
+        private readonly HandReadingToJennifer $handToJennifer,
     ) {}
 
     /**
@@ -109,8 +119,12 @@ class MarkOrderPaid
     /**
      * What being paid for actually delivers.
      *
-     * Driven by the product's `fulfillment`, so the One Card Reading becoming
-     * AI written in M7 is a data change here and not a new branch.
+     * Driven by the product's `fulfillment`, so ~~the One Card Reading becoming
+     * AI written in M7 is a data change here and not a new branch.~~ struck 28
+     * December 2026, #142: it became a branch after all, `mintTheReadingLinks`,
+     * because an AI reading is not asked at settlement. Its buyer asks at the
+     * pick, after payment (ADR 0007, #140), so what settlement owes the line is
+     * a way back and a deck, not a reading.
      */
     private function fulfill(Order $order): void
     {
@@ -125,6 +139,12 @@ class MarkOrderPaid
         // **This is the moment a gift code comes into existence**, and the
         // only one. B6 (#72).
         $this->mintTheGiftCodes($order);
+
+        // **And the moment a One Card line's reading link and deck come into
+        // existence**, #142, beside the gift codes and for the same reasons:
+        // a bearer credential minted only once the money is in, inside the
+        // row lock and the single transition.
+        $this->mintTheReadingLinks($order);
 
         // **Somebody has asked, and that is now a row.** Since 2 September 2026
         // and `docs/adr/0004-a-reading-is-a-row-of-its-own.md`: a paid order
@@ -208,6 +228,67 @@ class MarkOrderPaid
             }
 
             $gift->mint();
+        }
+    }
+
+    /**
+     * A reading link and a fixed deck for every One Card line, #142.
+     *
+     * Epic #139, ADR 0007 (#140), plan section 3. **The reading is not created
+     * here.** It starts existing at the pick (#145), so a paid One Card line
+     * holds a link and a deck and nothing on Jennifer's list.
+     *
+     * **The pool is the cards on the website in the default language that
+     * have a film**, asked of the film source exactly as `CardController::draw`
+     * asks it, so the deck never holds a card the pick could not play. It is
+     * read once per settlement and dealt fresh for each line, so two One Card
+     * lines on one order are two different decks.
+     *
+     * **An empty pool still mints the link**, with `deck: []`, so the buyer's
+     * way back exists and answers `deck_size: 0` (#143). There is nothing to
+     * pick, so the reading goes straight to Jennifer. That is
+     * `HandReadingToJennifer`'s, inside this transaction, and its mail waits
+     * for the commit like everything else here. Nothing about it throws: an
+     * empty deck is a state, not a fault.
+     *
+     * **Only lines with no gift and no link yet**, for the reason
+     * `mintTheGiftCodes` gives about its own guard: correct because of what it
+     * does rather than because of what cannot reach it. `one-card` cannot be
+     * gifted, and a gifted line's reading belongs to whoever redeems it.
+     */
+    private function mintTheReadingLinks(Order $order): void
+    {
+        $order->loadMissing('lines.readingLink');
+
+        $lines = $order->lines->filter(
+            fn (OrderLine $line): bool => $line->product?->fulfillment === Fulfillment::AiReading
+                && $line->gift === null
+                && $line->readingLink === null,
+        );
+
+        if ($lines->isEmpty()) {
+            return;
+        }
+
+        // Ordered, so the shuffle is the only source of order in the deck and
+        // a test binding a fixed shuffler sees a fixed answer.
+        $pool = $this->films->eligible(Card::availableIn(config('app.fallback_locale')))
+            ->orderBy('cards.id')
+            ->pluck('cards.id')
+            ->all();
+
+        foreach ($lines as $line) {
+            $link = ReadingLink::create([
+                'order_line_id' => $line->getKey(),
+                'token' => ReadingLink::mintToken(),
+                'deck' => $this->shuffler->deal($pool),
+            ]);
+
+            $line->setRelation('readingLink', $link);
+
+            if ($link->deckSize() === 0) {
+                ($this->handToJennifer)($line, HandOverReason::NoCardWithAFilm);
+            }
         }
     }
 

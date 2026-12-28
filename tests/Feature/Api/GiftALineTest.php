@@ -61,20 +61,29 @@ it('names three readings that may be gifted, and three things that may not', fun
         ->and(ProductKey::MonthAhead->isGiftable())->toBeTrue()
         ->and(ProductKey::InDepth->isGiftable())->toBeTrue();
 
-    // One card is the product that proves the two fields are independent: it
-    // takes a question and cannot be gifted. A pass and an add-on are not
-    // readings, and there is nothing to give.
+    // ~~One card is the product that proves the two fields are independent: it
+    // takes a question and cannot be gifted.~~ Struck 28 December 2026, #142:
+    // one card takes no question at checkout either. A pass and an add-on are
+    // not readings, and there is nothing to give.
     expect(ProductKey::OneCard->isGiftable())->toBeFalse()
         ->and(ProductKey::ViewingRoomPass->isGiftable())->toBeFalse()
         ->and(ProductKey::Rush24h->isGiftable())->toBeFalse();
 });
 
 it('is a different question from whether a question may be asked', function () {
-    // Both fields exist because neither answers the other, and `one-card` is
-    // where they part company. A test that only ever saw them agree would not
-    // notice one being implemented in terms of the other.
-    expect(ProductKey::OneCard->allowsQuestion())->toBeTrue()
-        ->and(ProductKey::OneCard->isGiftable())->toBeFalse();
+    // Both fields exist because neither answers the other. ~~`one-card` is
+    // where they part company.~~ Struck 28 December 2026, #142: `one-card`
+    // takes no question at checkout and cannot be gifted, so no product in
+    // the catalogue parts them today. The pair is asserted for every key, so a
+    // test that only ever saw them agree still states what each one is, and
+    // one being implemented in terms of the other is caught the day a key
+    // parts them again.
+    expect(ProductKey::OneCard->allowsQuestion())->toBeFalse()
+        ->and(ProductKey::OneCard->isGiftable())->toBeFalse()
+        ->and(ProductKey::ThreeCard->allowsQuestion())->toBeTrue()
+        ->and(ProductKey::ThreeCard->isGiftable())->toBeTrue()
+        ->and(ProductKey::ViewingRoomPass->allowsQuestion())->toBeFalse()
+        ->and(ProductKey::ViewingRoomPass->isGiftable())->toBeFalse();
 });
 
 /*

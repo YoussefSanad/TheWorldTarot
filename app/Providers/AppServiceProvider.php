@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\MarkOrderPaid;
 use App\Contracts\FilmSource;
 use App\Contracts\NewsletterList;
 use App\Contracts\PaymentGateway;
@@ -43,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
         $this->app->when(CardVideoController::class)
             ->needs(FilmSource::class)
             ->give(fn () => $this->app->make(config('viewing-room.source')));
+
+        // Which cards a One Card deck is dealt from at settlement, #142. The
+        // deck holds the cards that have a film, asked of this source's
+        // `eligible()`. See config/reading.php.
+        $this->app->when(MarkOrderPaid::class)
+            ->needs(FilmSource::class)
+            ->give(fn () => $this->app->make(config('reading.film')));
 
         // How money is collected, named in config/payments.php.
         //

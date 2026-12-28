@@ -258,7 +258,7 @@ it('re-applies structure that a developer has corrected', function () {
     // Something changed it by hand or by an older seed.
     Product::firstWhere('key', ProductKey::OneCard)->update([
         'fulfillment' => Fulfillment::AccessGrant,
-        'allows_question' => false,
+        'allows_question' => true,
         'is_giftable' => true,
     ]);
 
@@ -267,8 +267,10 @@ it('re-applies structure that a developer has corrected', function () {
     // Structure belongs to code, so the next deploy puts it back.
     $product = Product::firstWhere('key', ProductKey::OneCard);
 
-    expect($product->fulfillment)->toBe(Fulfillment::ManualPdf)
-        ->and($product->allows_question)->toBeTrue()
+    // `AiReading` and no question since #142 (28 December 2026). Until then
+    // this said `ManualPdf` and a question, which was the catalogue then.
+    expect($product->fulfillment)->toBe(Fulfillment::AiReading)
+        ->and($product->allows_question)->toBeFalse()
         ->and($product->is_giftable)->toBeFalse();
 });
 

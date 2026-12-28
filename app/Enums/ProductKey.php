@@ -74,6 +74,13 @@ enum ProductKey: string
             // Grants access rather than delivering anything. M5 stamps the
             // customer at payment, and M4 reads that stamp to open the door.
             self::ViewingRoomPass => Fulfillment::AccessGrant,
+
+            // A reading link and a fixed deck at settlement, and the reading
+            // at the pick, since #142 (ADR 0007, #140). `ProductSeeder`
+            // re-applies this on the next seed, which is how a database seeded
+            // before it learns.
+            self::OneCard => Fulfillment::AiReading,
+
             default => Fulfillment::ManualPdf,
         };
     }
@@ -81,12 +88,18 @@ enum ProductKey: string
     /**
      * Whether a customer may attach a question when buying.
      *
-     * Every reading accepts one and none demands one. A pass and an add-on have
-     * nothing to ask about.
+     * ~~Every reading accepts one~~ Every reading written by hand accepts one,
+     * and none demands one. A pass and an add-on have nothing to ask about.
+     *
+     * **`one-card` takes none at checkout since #142** (28 December 2026, ADR
+     * 0007, #140). Its question is asked after payment, on the reading page, at
+     * the pick, so a question typed at checkout would be one nobody reads.
+     * `Purchasability\Rules::aQuestionOnlyWhereOneIsTaken` refuses it from
+     * this, through `allows_question`.
      */
     public function allowsQuestion(): bool
     {
-        return $this->type() === ProductType::Reading;
+        return $this->type() === ProductType::Reading && $this !== self::OneCard;
     }
 
     /**
@@ -98,9 +111,12 @@ enum ProductKey: string
      * rush are not readings at all, so there is nothing to give and nobody to
      * redeem it.
      *
-     * **Independent of `allowsQuestion()`, and `one-card` is what proves it.**
+     * **Independent of `allowsQuestion()`**~~, and `one-card` is what proves it.
      * It takes a question and cannot be gifted, so anything deriving either
-     * from the other is wrong on the product most people buy first.
+     * from the other is wrong on the product most people buy first.~~ Struck 28
+     * December 2026, #142: `one-card` takes no question at checkout now, so no
+     * product parts the two today. They stay independent all the same, and
+     * neither is derived from the other.
      *
      * A gift is refused rather than ignored on a line that answers false here.
      * Quietly dropping it charges somebody for a present that was never sent.
@@ -306,7 +322,15 @@ enum ProductKey: string
     public function defaultLongDescription(): string
     {
         return match ($this) {
-            self::OneCard => 'One card, drawn for your question and read in full. A focused message for when you want clarity on a single situation rather than a map of everything around it. Your reading arrives presented on the original artwork and delivered by email.',
+            // **A draft awaiting Jennifer**, #142, 28 December 2026. The last
+            // sentence was "Your reading arrives presented on the original
+            // artwork and delivered by email.", which stopped being true when
+            // the One Card Reading moved onto its own page (ADR 0007, #140).
+            // This is a fresh database's starting copy only: `ProductSeeder`
+            // never overwrites a value, so a database seeded before today keeps
+            // the old sentence until it is edited in the panel. The owner has
+            // said Jennifer rewrites the panel copy.
+            self::OneCard => 'One card, drawn for your question and read in full. A focused message for when you want clarity on a single situation rather than a map of everything around it. Your card is drawn by you and revealed on screen, with your reading on a private page you can return to.',
             self::ThreeCard => 'Three cards read as one story: what stands behind your question, what surrounds it now, and where it is heading. The spread most people picture when they think of tarot, and the right depth for a question you have been carrying a while.',
             self::MonthAhead => 'Five cards for the month in front of you. Its shape, its turning point, and what it is asking of you. A forecast to keep and return to as the weeks unfold, rather than an answer to a single question.',
             self::InDepth => 'The fullest reading offered here: a long, unhurried interpretation that takes your question apart and follows every thread the cards open. For the questions that deserve more than a spread and a summary.',

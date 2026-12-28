@@ -3,9 +3,18 @@ Order #{!! $order->id !!} has been paid.
 
 From: {!! $from !!}
 Total: {!! $order->currency !!} {!! \App\Support\Money::toMajor($order->total_amount) !!}
+{{-- A One Card reading handed to her by hand, #142. Never the reading's
+     words: they are not emailed, and a half-written one stays on the row. --}}
+@if ($handedOverBecause)
+
+The One Card Reading could not be written automatically: {!! $handedOverBecause !!}
+@endif
 
 @foreach ($readings as $reading)
 - {!! $reading->orderLine->displayName() !!}{!! $reading->orderLine->quantity > 1 ? ' x'.$reading->orderLine->quantity : '' !!}
+@foreach ($reading->cards as $card)
+  Card drawn: {!! $card->name !!}, {!! $card->pivot->reversed ? 'reversed' : 'upright' !!}
+@endforeach
 @if ($reading->question)
   Their question: {!! $reading->question !!}
 @else

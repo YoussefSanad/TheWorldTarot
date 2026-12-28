@@ -340,14 +340,16 @@ it('says whether a product may be bought for somebody else', function () {
         ->assertJsonPath('is_giftable', true);
 });
 
-it('says a one card reading may not be given away, though it takes a question', function () {
-    Product::factory()->create(['key' => ProductKey::OneCard]);
+it('says a one card reading may not be given away, and takes no question at checkout', function () {
+    Product::factory()->oneCard()->create();
 
-    // The product that proves the two fields are independent. A frontend
-    // reading either one off the other draws the wrong control here.
+    // ~~The product that proves the two fields are independent.~~ Struck 28
+    // December 2026, #142: its question is asked after payment, on the reading
+    // page, so it answers false to both. A frontend still reads each one on
+    // its own.
     $this->getJson('/api/v1/en/products/one-card')
         ->assertOk()
-        ->assertJsonPath('allows_question', true)
+        ->assertJsonPath('allows_question', false)
         ->assertJsonPath('is_giftable', false);
 });
 

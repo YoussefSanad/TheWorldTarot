@@ -30,7 +30,7 @@ Status: in use as of 22 October 2026. The frontend builds against it, so changes
 
 - **Two new endpoints under "Readings"**, `POST /api/v1/{locale}/readings/lookup` (#143) and `POST /api/v1/{locale}/readings/ask` (#145). Both take the reading link's token **in the JSON body only**, never in a path or a query string
 - **`POST /api/v1/orders/status` gains one key, `reading_url`** (#146). `status` is unchanged
-- **`one-card` stops taking a question at checkout** (`allows_question: false`) **and is sold one at a time** (#142). Its question is asked after payment, on the reading page
+- **`one-card` stops taking a question at checkout** (`allows_question: false`) **and is sold one at a time** (#142). Its question is asked after payment, on the reading page. **Built 28 December 2026 by backend #142** (the one-at-a-time half by #151, which caps every line), and live on staging once it is deployed and `ProductSeeder` has been re-run there
 - **The page the link opens is `{your site}/your-reading/#<token>`**, with the token in the fragment. Why, under "Readings"
 
 The decisions behind them are `docs/adr/0007-the-pick-is-the-one-card-ask.md`. Your side is frontend #202 to #214, built against this section with mocked responses, and pointed at staging only once each backend ticket is deployed there.
@@ -120,7 +120,7 @@ Everything on sale, in the order the client arranged them.
     "type": "reading",
     "name": "One Card Reading",
     "short_description": "A single card.",
-    "allows_question": true,
+    "allows_question": false,
     "is_giftable": false,
     "price": { "currency": "GBP", "amount": 1900 }
   }
@@ -131,7 +131,7 @@ Everything on sale, in the order the client arranged them.
 - **`key` is the product's permanent identifier and its URL segment.** It is the same in every language, it is never edited, and it is a fixed set: `one-card`, `three-card`, `month-ahead`, `in-depth`, later `viewing-room-pass`, plus `rush-24h`, which **is cancelled and will never be sold** — see section 9. It remains in the enum only because it is unseeded, and our tests use it as their example of a key nobody seeded. The generated specification carries it as an enum, so you can build an exhaustive switch over it and let your compiler tell you when we add one
 - `type` is `reading`, `pass` or `addon`, so you can map presentation to it. **Changed 20 August 2026: this list now contains the viewing room pass as well as the readings**, so `type` is how you tell them apart rather than something you can currently ignore. See the note below
 - `allows_question` means the customer may attach a question when buying. It is never required of them
-- **`one-card` answers `allows_question: false` from backend #142**, added 27 December 2026 (#140). The example above shows it as it answers today. Its question is asked after payment, on the reading page, and sent with `POST /api/v1/{locale}/readings/ask`, so the One Card page draws no question field. Read the field rather than knowing this, as you already do
+- **`one-card` answers `allows_question: false` ~~from backend #142~~ since backend #142 (28 December 2026)**, added 27 December 2026 (#140). ~~The example above shows it as it answers today.~~ The example above showed `true` until 28 December 2026 and shows `false` now. On staging, the product row picks the value up when `ProductSeeder` is re-run after the deploy. Its question is asked after payment, on the reading page, and sent with `POST /api/v1/{locale}/readings/ask`, so the One Card page draws no question field. Read the field rather than knowing this, as you already do
 - **`is_giftable` means this product may be bought for somebody else**, added 2 September 2026 with gifting and **not live until the gifting work lands**. It is `true` for `three-card`, `month-ahead` and `in-depth`, and `false` for `one-card` and the pass. **Draw `GIFT A READING` from this field and never from a list you hold**, exactly as you already draw the question field from `allows_question`: a gift object sent on a line that is not giftable is a 422, so a hardcoded toggle is a button that refuses on submit. The two fields are independent~~, and `one-card` is the product that proves it: it takes a question and cannot be gifted~~. **Struck 27 December 2026 (#140):** from backend #142 `one-card` takes no question at checkout and cannot be gifted, so it no longer proves anything. The fields stay independent, and you still read each one on its own
 - `price` is exactly one price, in the currency this request resolved to. See section 5
 
@@ -448,7 +448,7 @@ No language segment: an order is the same order whatever language it was placed 
 - **`quantity` defaults to 1**, ~~maximum 10 per line~~ **and 1 is the only value accepted, on every product, since backend #151 (28 December 2026).** Above 1 is a 422 on `lines.N.quantity`. Settlement delivers one reading, one gift or one pass per line whatever the quantity, so a line for three charged three and delivered one. Two of something is two lines, each fulfilled on its own, which is what the website already sends. At most 10 lines
 - **A `one-card` line takes `quantity` 1 only, ~~from backend #142~~ from backend #151, which caps every line (28 December 2026); #142 adds nothing to it.** Above 1 is a 422 on `lines.N.quantity`. One line is one reading link and one reading, so a line cannot mean two. Two `one-card` lines in one basket are still allowed, and each gets its own link. Added 27 December 2026 (#140)
 - **`question` is refused with a 422 on any product whose `allows_question` is false**, and is never required on one where it is true
-- **From backend #142 that includes `one-card`**: a `question` on a `one-card` line is a 422 on `lines.N.question`, by the rule above and with nothing new to handle. **The first line of the example request above is therefore refused from #142.** It was written when `one-card` took a question and is kept as written; read it as `three-card`. Added 27 December 2026 (#140)
+- **~~From backend #142~~ Since backend #142 (28 December 2026) that includes `one-card`**: a `question` on a `one-card` line is a 422 on `lines.N.question`, by the rule above and with nothing new to handle. **The first line of the example request above is therefore refused ~~from #142~~ since #142.** It was written when `one-card` took a question and is kept as written; read it as `three-card`. Added 27 December 2026 (#140)
 - **`gift` makes the line a present for somebody else**, added 2 September 2026 and **not live until the gifting work lands**. Four fields, and the whole of the buyer's side of gifting:
   - **`recipient_email`** is where the code is sent, and it is required. **Collect it twice on your side**, because the buyer never receives the code and a typo'd address is otherwise unrecoverable: nothing on this side can tell that a gift mail arrived nowhere
   - **`signature`** is who it is from, required, and it is not a name. It is what the recipient's mail is signed and subject-lined with, so "Mum" is a truer answer than what is on the card, and an order may carry no name at all. An unsolicited mail carrying a code and a link from a brand somebody has never bought from is shaped exactly like phishing, and **a named sender is the strongest signal it is real**
@@ -708,7 +708,7 @@ Two things worth having in writing, because the frontend can neither see them no
 
 ### Readings
 
-**Not built yet.** Designed 26 December 2026 in the plan on backend #139 and written here 27 December 2026 by #140, so both sides build against one shape. Lookup is #143, ask is #145, and each endpoint below says so. The decisions are `docs/adr/0007-the-pick-is-the-one-card-ask.md`.
+**Not built yet.** Designed 26 December 2026 in the plan on backend #139 and written here 27 December 2026 by #140, so both sides build against one shape. Lookup is #143, ask is #145, and each endpoint below says so. **The reading link itself is minted since backend #142 (28 December 2026)**: settling an order now gives each One Card line its link and its fixed deck, with nothing yet to answer them. The decisions are `docs/adr/0007-the-pick-is-the-one-card-ask.md`.
 
 **What this is.** A One Card Reading is bought, and then everything happens on one private page: the question, the shuffle, the pick, the film and the reading. **A reading link** is how the buyer reaches that page, now and later. It is minted at settlement, one per paid One Card line, and it **works forever**. There is no account involved: the link is the whole authority, and a forwarded link works for whoever holds it. That is accepted, as M7 decision 2 accepted it.
 

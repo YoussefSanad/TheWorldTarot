@@ -51,7 +51,7 @@ The whole framework configuration, in one file:
 
 The container wiring, and the place to look when something resolves to a class you did not expect:
 
-- `FilmSource` is bound **contextually**, not globally. `CardController` gets whatever `config/reveal.php` names, `CardVideoController` gets whatever `config/viewing-room.php` names. There is deliberately no default binding, so a bare `app(FilmSource::class)` is an error rather than a silent guess
+- `FilmSource` is bound **contextually**, not globally. `CardController` gets whatever `config/reveal.php` names, `CardVideoController` gets whatever `config/viewing-room.php` names, and `MarkOrderPaid` gets whatever `config/reading.php` names, to deal a One Card deck from (#142, 28 December 2026). There is deliberately no default binding, so a bare `app(FilmSource::class)` is an error rather than a silent guess
 - `PaymentGateway` resolves through `PaymentMethods`, which reads `config/payments.php`
 - `StripeClient` is a singleton configured with a **10 second timeout, 5 to connect, and zero network retries**, because creating a PaymentIntent happens inside a customer's request and cannot be queued
 - The `enter-viewing-room` gate, one line: a customer may enter if `viewing_room_access_at` is set
@@ -180,7 +180,7 @@ Thin by policy. Anything that is a rule lives in an action or a service.
 ```
 key                 string + ProductKey cast, unique, never translated, and the URL segment
 type                reading | pass | addon
-fulfillment         manual_pdf | access_grant, internal, never exposed
+fulfillment         manual_pdf | access_grant | ai_reading (one-card, since #142), internal, never exposed
 allows_question     boolean
 name                jsonb, translatable
 short_description   jsonb, translatable
@@ -288,7 +288,7 @@ Three things about these are load bearing:
 - **Due is computed at read time**, `asked_at` plus `ProductKey::deliveryWindow()`, and there is deliberately no `due_at` column. A stored one is a second writer for a value that already has one
 - **There is deliberately no `expires_at`.** `docs/adr/0005-gift-codes-do-not-expire.md` accepts the indefinite liability, and a column nothing writes is a column the next person assumes is enforced somewhere
 
-`products.is_giftable` joins `allows_question` on the catalogue. The two are independent, and `one-card` is what proves it: it takes a question and cannot be gifted.
+`products.is_giftable` joins `allows_question` on the catalogue. The two are independent~~, and `one-card` is what proves it: it takes a question and cannot be gifted~~. **Struck 28 December 2026, #142:** `one-card` takes no question at checkout now, because its question is asked at the pick, so no product parts the two today. Neither is derived from the other all the same.
 
 ### Other tables
 
@@ -335,8 +335,9 @@ Small invokable classes holding the transitions that matter.
 | Action | What it does |
 |---|---|
 | `PlaceOrder` | Builds a basket, runs the purchasability guard, captures prices at purchase time, and creates the order and its lines in a transaction |
-| `MarkOrderPaid` | **The single funnel every payment path goes through.** Takes a row lock, refuses anything not `pending`, stamps `paid_at`, grants the Viewing Room pass for any `access_grant` line, **mints a code for every gift on the order**, asks `AskForReading` about the lines that are waiting for a person, then asks the order itself whether everything it owes has gone. Then it sends the receipt, ~~embedding~~ ~~a set-password link only for an unclaimed pass buyer with no live claim link~~ then, for every pass order, a welcome email (`SetPasswordLink`, since #135, 24 November 2026) carrying a password link (set-password for an unclaimed buyer, reset for a claimed one, #114, 6 November 2026), and a `GiftToRedeem` to each recipient. ~~**Since #122, 11 November 2026**, the set-password token for a first-time buyer (unclaimed, no other order) is also handed to `ClaimLinkHandover` after the mint commits~~ **Retired 14 November 2026, #128's second step:** the token goes to the ~~receipt~~ welcome email (#135) only, and nothing is kept for the confirmation page |
+| `MarkOrderPaid` | **The single funnel every payment path goes through.** Takes a row lock, refuses anything not `pending`, stamps `paid_at`, grants the Viewing Room pass for any `access_grant` line, **mints a code for every gift on the order**, **mints a reading link and a fixed deck for every One Card (`ai_reading`) line nobody gifted** (#142, 28 December 2026: the pool is `FilmSource::eligible(Card::availableIn('en'))` from `config/reading.php`, dealt by `DeckShuffler`; an empty pool mints `deck: []` and calls `HandReadingToJennifer`), asks `AskForReading` about the lines that are waiting for a person, then asks the order itself whether everything it owes has gone. Then it sends the receipt, ~~embedding~~ ~~a set-password link only for an unclaimed pass buyer with no live claim link~~ then, for every pass order, a welcome email (`SetPasswordLink`, since #135, 24 November 2026) carrying a password link (set-password for an unclaimed buyer, reset for a claimed one, #114, 6 November 2026), and a `GiftToRedeem` to each recipient. ~~**Since #122, 11 November 2026**, the set-password token for a first-time buyer (unclaimed, no other order) is also handed to `ClaimLinkHandover` after the mint commits~~ **Retired 14 November 2026, #128's second step:** the token goes to the ~~receipt~~ welcome email (#135) only, and nothing is kept for the confirmation page |
 | `AskForReading` | **The one moment a reading starts existing**, and the note to the client that follows it. Two roads reach it: settlement for a line nobody gifted, and `forGift` for a line somebody did. One message per asking, not per reading |
+| `HandReadingToJennifer` | **#142, reused by #144.** Sends a One Card reading to Jennifer: creates a `by_hand` reading with no card when the line has none (an empty deck), or moves a `pending` or `writing` one to `by_hand`, stamping `failed_at`. Locks the line's `reading_links` row, then its reading, so a second caller finds the move made and does nothing. Only the call that moved it queues, after the commit, `ReadingToWrite` with a `HandOverReason` and `ReadingOnItsWay` with "Jennifer is finishing your reading personally." Neither carries the reading's words |
 | `RedeemGift` | Spends a code. Re-reads the gift **under `lockForUpdate` inside the transaction**, refuses one already spent with a 409, stamps `redeemed_at`, and calls `AskForReading::forGift` in the same transaction. The mail waits for the commit |
 | `DeliverReading` | Stamps `readings.delivered_at` once, then asks `MarkOrderFulfilled` whether the order it belongs to is now finished |
 | `ReadPaymentStatus` | Asks Stripe what became of an order's PaymentIntent, for the confirmation screen to poll |
@@ -360,6 +361,7 @@ The row lock plus the "must be pending" check in `MarkOrderPaid` is what makes a
 |---|---|---|---|
 | What the homepage reveal plays | `FilmSource` | `FullFilmRevealVideo` | `config/reveal.php` |
 | What a pass buys | `FilmSource` | `ViewingRoomFilm` | `config/viewing-room.php` |
+| Which cards a One Card deck is dealt from (#142) | `FilmSource` | `FullFilmRevealVideo` | `config/reading.php` |
 | Taking money for an order | `PaymentGateway` | `ManualSettlement`, `StripeCheckout` | `config/payments.php` |
 | Subscribing to the newsletter | `NewsletterList` | `MailchimpAudience`, `LoggedNewsletterList` | `config/newsletter.php` |
 
@@ -376,6 +378,8 @@ The one service not yet behind an interface, deliberately, because it holds the 
 - A playback URL cannot be opened in a browser tab, since the zone refuses requests with no referrer
 
 What limits a copied link is its life: 30 minutes, from `services.bunny.playback_ttl` and `reveal_ttl`.
+
+**`App\Support\DeckShuffler`** is not a seam to a service and sits here only because it is swapped like one. It deals a One Card deck at settlement (#142): `Random\Randomizer::shuffleArray` on the default secure engine, and each card `reversed = (bool) random_int(0, 1)`. A concrete class resolved from the container, so a test binds a subclass with a fixed order to assert positions.
 
 ### `Services/Film`, `Reveal`, `ViewingRoom`
 
@@ -442,7 +446,8 @@ The platform invokes `schedule:run` every five minutes, measured on staging on 2
 |---|---|
 | `OrderPaid` | The receipt, on payment. Carries the pass copy. When the order holds a pass, it carries a Viewing Room link, ~~**or, for an unclaimed buyer who was handed a token (#108), a "Set your password" link as the only CTA and no Viewing Room button.** **Since 6 November 2026 a claimed pass buyer gets the same receipt**, the button linking to the reset page instead (#114)~~. **Since 24 November 2026 (#135) it takes no token and carries no password link for anybody**; "Enter the Viewing Room" is the button for every pass buyer. A receipt queued with a token before #135 deployed drops it on unserialize and sends the same way |
 | `SetPasswordLink` | ~~Retained for mail queued before #108 deploy, not dispatched for new payments.~~ **The welcome email since 24 November 2026, #135** (historical name). Queued by `MarkOrderPaid` after the receipt for every pass order: "Welcome to the Viewing Room", from noreply@ with no Reply-To, carrying the minted token as a set link (unclaimed) or reset link (claimed) per `PasswordLink`, same words either way. HTML and text parts; the link carries `next=/viewing-room/`, chosen by `FrontendUrl` from the `ProductKey`, #102 |
-| `ReadingToWrite` | To the client, whenever somebody asks: on settlement for a line nobody gifted, and on redemption for a line somebody did |
+| `ReadingToWrite` | To the client, whenever somebody asks: on settlement for a line nobody gifted, and on redemption for a line somebody did. **Since #142, also when a One Card reading goes to her by hand** (`HandReadingToJennifer`), carrying a `HandOverReason` printed as "The One Card Reading could not be written automatically: ..." and the drawn card with its orientation when there is one. Never the reading's words |
+| `ReadingOnItsWay` | To the querent of a redeemed gift (#74). **Since #142, also to a One Card buyer whose reading went by hand**, with one extra line in both parts: "Jennifer is finishing your reading personally." Rendered in `readings.locale` when set, else the gift's |
 | `GiftToRedeem` | To the recipient, on payment, carrying the code and the `/redeem/` link. Rendered in `gifts.locale`, and the buyer never receives a copy |
 | `PasswordResetLink` | A reset request. Sends HTML and text parts |
 | `PaymentDisputed` | A `charge.dispute.created` webhook |
@@ -494,6 +499,7 @@ Beyond the Laravel defaults:
 | `config/payments.php` | The payment method registry and the default |
 | `config/reveal.php` | Which `FilmSource` the homepage reveal uses |
 | `config/viewing-room.php` | Which `FilmSource` the pass buys |
+| `config/reading.php` | Which `FilmSource` a One Card deck is dealt from at settlement (#142) |
 | `config/newsletter.php` | Which `NewsletterList` implementation is live |
 | `config/translatable.php` | Which models are database-translatable |
 | `config/frontend.php` | The frontend URL and its page paths: reset and set-password, plus the Viewing Room path that the pass's cancel URL and its claim link's `next` are built from |

@@ -152,6 +152,7 @@ curl -s $API/api/v1/en/products/one-card
 | `/api/v1/en/products/nothing-here` | **404** |
 | `/api/v1/en/products/viewing-room-pass` | **404** until the pass exists in M4 |
 | `-H "CF-IPCountry: DE"` | The EUR price, unconverted |
+| `one-card`'s `allows_question` | **`false`**, since #142 (28 December 2026), once `ProductSeeder` has been re-run after the deploy. Its question is asked after payment, on the reading page |
 
 ---
 
@@ -580,6 +581,23 @@ Navigation is **Readings**. It is not **Readings and passes**, which is the cata
 | The order behind it, on **Orders** | **Fulfilled**, once every reading it owed has gone. Nothing on that screen marks it off by hand any more |
 | An order holding two readings, one delivered | **Still awaiting fulfillment.** It finishes when the last one goes |
 | Look for Create and Delete | **Neither exists.** A reading is the record that somebody is waiting |
+
+---
+
+## 12c. The One Card Reading at settlement
+
+Added 28 December 2026 with #142, epic #139. A One Card line is settled into a **reading link and a fixed deck**, and the reading itself starts existing at the pick (#145). **Re-run `ProductSeeder` on the environment first**, or the product row is still written by hand and none of this happens.
+
+| Check | Expected |
+|---|---|
+| `POST /api/v1/orders` with a `one-card` line carrying a `question` | **422** on `lines.0.question` |
+| The same with `"quantity": 2` | **422** on `lines.0.quantity` (#151's rule, which caps every line) |
+| Settle an order holding only a `one-card` line | **Paid**, and **not** fulfilled. Nothing appears on **Readings** and Jennifer gets no "A reading is waiting to be written" |
+| Settle it again by any route | Nothing changes. One link, the same one |
+| The buyer's receipt for a One Card order | **Still promises a reading written by hand and carries no link until #146.** Not a #142 defect: the receipt wording and its "Begin your reading" button are #146's |
+| Settle a `one-card` plus `three-card` order | Jennifer gets one message, naming only the Three Card Reading, exactly as before |
+| Settle a `one-card` order on an environment where no card has a film | **Paid**. A **by hand** reading with no card appears on **Readings**. Jennifer gets a message starting "The One Card Reading could not be written automatically", and the buyer gets "Your reading is on its way" with "Jennifer is finishing your reading personally." Neither carries any reading's words |
+| **Before launch, production can draw 22 of 22 cards for a One Card Reading** (`GET /api/v1/en/cards`: 22 cards, all `in_viewing_room: true`) | **Today: 2 of 22** (III and XVII). A deck holds only the cards with a film, so a buyer today picks from 2. This waits on Jennifer's films and pictures |
 
 ---
 

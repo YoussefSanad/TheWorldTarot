@@ -2,6 +2,10 @@
 {!! \App\Support\Greeting::line($querentName) !!}
 
 You have asked for {!! $readingName !!}.
+@if ($finishedByHand)
+
+Jennifer is finishing your reading personally.
+@endif
 @if ($question)
 
 Your question:

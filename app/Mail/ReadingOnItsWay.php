@@ -78,12 +78,27 @@ use Illuminate\Mail\Mailables\Content;
  * and which has no request. **Nothing here is translated yet**, since this
  * application has no `lang/` directory, so today it decides date formatting
  * and nothing else.
+ *
+ * **`readings.locale` first, when the reading has one**, #142. A One Card
+ * reading records the language it was asked in (#145), which is the truest
+ * answer to "what she chose" this message can reach. A hand-written reading has
+ * none and falls through to the gift's, as before.
+ *
+ * ## A One Card reading that went to Jennifer, #142
+ *
+ * `HandReadingToJennifer` sends this with `finishedByHand`, and both parts
+ * gain one line: "Jennifer is finishing your reading personally." It is the
+ * whole of what the buyer is told. Never why, because by hand is never shown
+ * as an error (`CONTEXT.md`, "By hand"), and never the reading's words, which
+ * are never emailed (ADR 0007).
  */
 class ReadingOnItsWay extends QueuedMail
 {
-    public function __construct(public readonly Reading $reading)
-    {
-        $this->locale($reading->gift?->locale ?? config('app.locale'));
+    public function __construct(
+        public readonly Reading $reading,
+        public readonly bool $finishedByHand = false,
+    ) {
+        $this->locale($reading->locale ?? $reading->gift?->locale ?? config('app.locale'));
     }
 
     protected function sender(): Sender

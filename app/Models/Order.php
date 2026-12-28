@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Fulfillment;
 use App\Enums\OrderStatus;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -155,13 +156,24 @@ class Order extends Model
      * A line that owes nothing, a pass, is delivered by the money landing and
      * has no reading here at all, so it does not hold anything open. That is
      * `MarkOrderPaid`'s question and it is answered there.
+     *
+     * **An AI reading line with no reading is not delivered either**, #142.
+     * A One Card line holds a reading link from settlement and no reading
+     * until the buyer picks (ADR 0007, #140), so without this clause it would
+     * look like a pass: nothing undelivered on it, and the order stamped
+     * fulfilled in the instant it was paid for. Once the reading exists, the
+     * reading clause below answers for it like any other.
      */
     public function everythingItOwesHasGone(): bool
     {
-        $this->loadMissing('lines.readings', 'lines.gift');
+        $this->loadMissing('lines.readings', 'lines.gift', 'lines.product');
 
         foreach ($this->lines as $line) {
             if ($line->gift !== null && ! $line->gift->isRedeemed()) {
+                return false;
+            }
+
+            if ($line->product?->fulfillment === Fulfillment::AiReading && $line->readings->isEmpty()) {
                 return false;
             }
 

@@ -243,9 +243,11 @@ final class Rules
      * the one who was never written to.
      *
      * `is_giftable` is where it is recorded, the same way `allows_question` is
-     * for the rule above, and the two are independent. `one-card` takes a
+     * for the rule above, and the two are independent. ~~`one-card` takes a
      * question and cannot be gifted, so a rule deriving either from the other
-     * is wrong on the product most people buy first.
+     * is wrong on the product most people buy first.~~ Struck 28 December 2026,
+     * #142: `one-card` takes no question at checkout now. Neither rule is
+     * derived from the other all the same.
      *
      * The second rule here hanging on a field other than the product, and for
      * the same reason as the first: the thing the customer can change is the
@@ -275,8 +277,12 @@ final class Rules
     /**
      * A question only on something that takes one.
      *
-     * Every reading accepts one and none demands one. A pass and an add-on have
-     * nothing to ask about, and `allows_question` is where that is recorded.
+     * ~~Every reading accepts one~~ Every reading written by hand accepts one
+     * and none demands one. A pass and an add-on have nothing to ask about, and
+     * `allows_question` is where that is recorded. **`one-card` is refused one
+     * here since #142** (28 December 2026), because its question is asked after
+     * payment, on the reading page. Nothing in this rule changed: the catalogue
+     * did.
      *
      * The only rule here that hangs on a field other than the product, because
      * it is the only one where the thing the customer can change is the
