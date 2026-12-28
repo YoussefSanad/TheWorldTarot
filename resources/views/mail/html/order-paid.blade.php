@@ -79,7 +79,9 @@
                 One gold box per line.
 
                 **The design drew a single product and an order carries up to
-                ten**, at a quantity of up to ten each. Repeating the box is the
+                ten**, ~~at a quantity of up to ten each~~ each at quantity 1
+                since #151 (28 December 2026), though older orders may hold
+                more and still render their quantity. Repeating the box is the
                 shape that stays right at both ends: the ordinary order is one
                 reading and looks exactly like the mockup, and the order for
                 three does not silently show the price of one.

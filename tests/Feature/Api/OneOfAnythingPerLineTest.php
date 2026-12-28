@@ -3,6 +3,7 @@
 use App\Actions\MarkOrderPaid;
 use App\Actions\PlaceOrder;
 use App\Enums\Fulfillment;
+use App\Enums\ProductKey;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Reading;
@@ -28,7 +29,7 @@ beforeEach(function () {
 
 function onSale(string $key): Product
 {
-    $factory = $key === 'viewing-room-pass' ? Product::factory()->pass() : Product::factory();
+    $factory = ProductKey::from($key)->fulfillment() === Fulfillment::AccessGrant ? Product::factory()->pass() : Product::factory();
 
     return $factory->create([
         'key' => $key,
@@ -71,6 +72,25 @@ it('refuses more than one of anything on a line, as a 422 on that line', functio
 
     expect(Order::count())->toBe(0);
 })->with('every kind of product');
+
+it('tells somebody asking for two passes the pass\'s own reason, and only that', function () {
+    onSale('viewing-room-pass');
+
+    // Both rules hang on `quantity` and one refusal per field is spoken, so
+    // the pass's rule is declared first: nobody can hold two, which is truer
+    // than "add another line".
+    $this->postJson('/api/v1/orders', aBasketOf([['product' => 'viewing-room-pass', 'quantity' => 2]]))
+        ->assertStatus(422)
+        ->assertJsonPath('errors', ['lines.0.quantity' => ['One of these is all anybody can hold.']]);
+});
+
+it('tells somebody asking for two of a reading to add a line', function () {
+    onSale('three-card');
+
+    $this->postJson('/api/v1/orders', aBasketOf([['product' => 'three-card', 'quantity' => 2]]))
+        ->assertStatus(422)
+        ->assertJsonPath('errors', ['lines.0.quantity' => ['Each line is one of these. Add another line for a second.']]);
+});
 
 it('refuses it on whichever line carries it', function () {
     onSale('one-card');
