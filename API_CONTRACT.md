@@ -708,7 +708,7 @@ Two things worth having in writing, because the frontend can neither see them no
 
 ### Readings
 
-**Not built yet.** Designed 26 December 2026 in the plan on backend #139 and written here 27 December 2026 by #140, so both sides build against one shape. Lookup is #143, ask is #145, and each endpoint below says so. The decisions are `docs/adr/0007-the-pick-is-the-one-card-ask.md`.
+~~**Not built yet.**~~ (until 28 December 2026) **Lookup is built (#143, 28 December 2026), live on staging once deployed; ask is not built yet (#145).** Designed 26 December 2026 in the plan on backend #139 and written here 27 December 2026 by #140, so both sides build against one shape. Each endpoint below says where it stands. The decisions are `docs/adr/0007-the-pick-is-the-one-card-ask.md`.
 
 **What this is.** A One Card Reading is bought, and then everything happens on one private page: the question, the shuffle, the pick, the film and the reading. **A reading link** is how the buyer reaches that page, now and later. It is minted at settlement, one per paid One Card line, and it **works forever**. There is no account involved: the link is the whole authority, and a forwarded link works for whoever holds it. That is accepted, as M7 decision 2 accepted it.
 
@@ -778,7 +778,7 @@ Every key is present on every answer, `null` where the table says it is absent. 
 
 #### POST /api/v1/{locale}/readings/lookup
 
-**Not built yet, tracked in backend #143.** What a reading link holds, without changing anything.
+~~**Not built yet, tracked in backend #143.**~~ (until 28 December 2026) **Built in #143 (28 December 2026), live on staging once deployed.** What a reading link holds, without changing anything.
 
 ```json
 { "token": "…" }
@@ -966,7 +966,7 @@ On 422, `errors` is keyed by field name with an array of messages per field, and
 
 **409 was added 2 September 2026, with gifting, and it has exactly one caller: a gift code that has already been spent.** Live since 3 September 2026, on `POST /gifts/redeem`, keyed to `code`. It carries a 422's body so your existing error handling reads it unchanged, and it is a separate status because a 422 says "fix what you sent and send it again" and there is nothing here to fix.
 
-**The readings endpoints have one 404 and it has one body**, `{ "message": "We can't find this reading." }`, added 27 December 2026 with #140 and not built yet (#143, #145). It is the answer for an unknown token, a malformed one and anything else that is not a reading link, on lookup and on ask alike, so no shape of guess answers differently from another. The readings endpoints answer no 409: a repeat ask is a 200 with the reading.
+**The readings endpoints have one 404 and it has one body**, `{ "message": "We can't find this reading." }`, added 27 December 2026 with #140, ~~not built yet (#143, #145)~~ built on lookup in #143 (28 December 2026, live on staging once deployed) and not yet on ask (#145). It is the answer for an unknown token, a malformed one and anything else that is not a reading link, on lookup and on ask alike, so no shape of guess answers differently from another. The readings endpoints answer no 409: a repeat ask is a 200 with the reading.
 
 **Backend validation is authoritative.** Validating with Zod as well is right, but assume every rule is enforced again here and that ours wins. If the two disagree, say so rather than working around it.
 

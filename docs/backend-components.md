@@ -51,7 +51,7 @@ The whole framework configuration, in one file:
 
 The container wiring, and the place to look when something resolves to a class you did not expect:
 
-- `FilmSource` is bound **contextually**, not globally. `CardController` gets whatever `config/reveal.php` names, `CardVideoController` gets whatever `config/viewing-room.php` names. There is deliberately no default binding, so a bare `app(FilmSource::class)` is an error rather than a silent guess
+- `FilmSource` is bound **contextually**, not globally. `CardController` gets whatever `config/reveal.php` names, `CardVideoController` gets whatever `config/viewing-room.php` names, and `ReadingController` gets whatever `config/reading.php` names under `film` (#143). There is deliberately no default binding, so a bare `app(FilmSource::class)` is an error rather than a silent guess
 - `PaymentGateway` resolves through `PaymentMethods`, which reads `config/payments.php`
 - `StripeClient` is a singleton configured with a **10 second timeout, 5 to connect, and zero network retries**, because creating a PaymentIntent happens inside a customer's request and cannot be queued
 - The `enter-viewing-room` gate, one line: a customer may enter if `viewing_room_access_at` is set
@@ -112,8 +112,9 @@ Both are put into the container as an immutable `App\Support\RequestContext`, wh
 | `GET /{locale}/cards/{card}/video` | The Viewing Room, 30/min, `auth:sanctum` plus the pass gate |
 | `POST /{locale}/gifts/lookup` | What a gift code is worth, 10/min, and it does not spend it |
 | `POST /{locale}/gifts/redeem` | Spends it, 20/min, under a row lock |
+| `POST /{locale}/readings/lookup` | What a reading link holds, 60/min on its own bucket (`readings-lookup`), token in the body. Every answer `no-store`, through `RefuseToBeStored`. #143 |
 
-**The two gift routes are POSTs for a read**, because the code is a bearer credential and a path segment lands in every access log between the browser and here, which is the same argument `POST /orders/status` makes for the pay token. **They sit behind the language segment** and orders and payment do not, because these two genuinely answer content: the lookup carries the reading's copy, in the language the visitor opened the link in.
+**The two gift routes and the reading lookup are POSTs for a read**, because the code is a bearer credential and a path segment lands in every access log between the browser and here, which is the same argument `POST /orders/status` makes for the pay token. **They sit behind the language segment** and orders and payment do not, because ~~these two~~ all three (28 December 2026, #143 added the reading lookup) genuinely answer content: the gift lookup and the reading lookup carry the reading's or the card's copy, in the language the visitor opened the link in.
 
 **The third argument to every `throttle` is a key prefix and is load bearing.** Without it, Laravel keys a guest's limiter on domain and IP alone, so every throttled route in the file shares one counter and the strictest limit applies to their sum. This was a real defect found on staging: six orders refused the next password reset.
 
@@ -145,6 +146,7 @@ Thin by policy. Anything that is a rule lives in an action or a service.
 | `BunnyWebhookController` | Reads a video id out of the payload and re-asks Bunny. Always answers 200 |
 | `StripeWebhookController` | Verifies the signature against the raw body first, then dispatches |
 | `GiftController` | `lookup` resolves a typed code without spending it; `redeem` spends it. Both normalise through `Gift::withTypedCode`, both answer `Cache-Control: no-store`, and both read the product **past `is_published`**, which is the one place in this system that does |
+| `ReadingController` | **#143.** `lookup` resolves a `ReadingLink` by its token and answers the reading object through `ReadingResource`, signing a fresh film for a drawn card. One 404 body for every miss. No `RefusesAnybodyElse`: the token is the whole authority. The ask joins it in #145 |
 
 **`Concerns/IssuesCredentials`** is shared by register and login: if the request names a `device_name`, it mints a Sanctum personal access token; otherwise it logs into the `web` guard and regenerates the session. An origin that cannot hold a session and did not name a device gets a validation error explaining that. **`startSession()`**, the session half alone, is its own method since #128, so `POST /orders/enter` signs in with no `device_name` branch.
 
@@ -152,11 +154,11 @@ Thin by policy. Anything that is a rule lives in an action or a service.
 
 ### Form Requests
 
-`app/Http/Requests/Api/V1/` holds ten. Backend validation is authoritative; the frontend's Zod schemas are a convenience, never a substitute. `LoginRequest` carries the per address and per email rate limit that actually protects a single account from a slow guess.
+`app/Http/Requests/Api/V1/` holds ~~ten~~ twelve (counted 28 December 2026, `LookUpReadingRequest` from #143 among them). Backend validation is authoritative; the frontend's Zod schemas are a convenience, never a substitute. `LoginRequest` carries the per address and per email rate limit that actually protects a single account from a slow guess.
 
 ### API Resources
 
-`app/Http/Resources/Api/V1/` holds seventeen. **Nothing ever returns a model directly**, so column names never leak into the contract and a migration is not automatically a breaking change. All money is integer cents in transit; formatting is the frontend's job. `RevealCardResource` and `CardVideoResource` add a `video` object carrying the signed URL and its expiry.
+`app/Http/Resources/Api/V1/` holds ~~seventeen~~ eighteen (28 December 2026, `ReadingResource`, #143). **Nothing ever returns a model directly**, so column names never leak into the contract and a migration is not automatically a breaking change. All money is integer cents in transit; formatting is the frontend's job. `RevealCardResource` and `CardVideoResource` add a `video` object carrying the signed URL and its expiry. `ReadingResource` (#143) wraps a `ReadingLink`, not a model's own array, and carries the drawn card as `CardResource`'s fields plus `reversed` and the same `video` object, or `null` when the card has no film any more. It never answers the deck, the token or a wheel position.
 
 ---
 
@@ -173,7 +175,7 @@ Thin by policy. Anything that is a rule lives in an action or a service.
 | `OrderLine` | `order_lines` | |
 | `Reading` | `readings` | Somebody asked a question and is waiting. Exists from the asking, never before |
 | `Gift` | `gifts` | A reading bought for somebody who has not asked yet. A row here is a liability, not a purchase |
-| `ReadingLink` | `reading_links` | A paid One Card line's way back to its reading, and its deck fixed at settlement. Added 27 December 2026, #141. Nothing writes it until #142 |
+| `ReadingLink` | `reading_links` | A paid One Card line's way back to its reading, and its deck fixed at settlement. Added 27 December 2026, #141. Nothing writes it until #142. Read by `POST /readings/lookup` from #143 |
 
 ### Products
 
