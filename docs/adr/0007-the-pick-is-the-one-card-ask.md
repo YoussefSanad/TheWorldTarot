@@ -10,9 +10,11 @@
 > `0004-a-reading-is-a-row-of-its-own.md` for the One Card Reading only. Each
 > of those documents carries a dated pointer here.
 >
-> **Status of the engineering calls in "Made at planning" below: proposed.**
+> ~~**Status of the engineering calls in "Made at planning" below: proposed.**
 > The owner's agreement of #140 confirms them. A veto is struck through and
-> dated here, and the affected tickets change before they are built.
+> dated here, and the affected tickets change before they are built.~~
+> **Agreed 28 December 2026.** The owner agreed all seven engineering calls
+> in "Made at planning" below on #140, with no veto.
 
 ## What changed
 
@@ -70,7 +72,7 @@ the answer.
 - **A buyer whose reading goes to Jennifer is emailed**, reusing
   `ReadingOnItsWay`. It carries no reading text.
 
-## Made at planning, proposed until #140 is agreed
+## Made at planning, ~~proposed until #140 is agreed~~ agreed 28 December 2026
 
 The planning lead's engineering calls, from section 1 of the plan.
 
