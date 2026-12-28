@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\LookUpReadingRequest;
 use App\Http\Resources\Api\V1\ReadingResource;
 use App\Models\ReadingLink;
+use App\Support\Playback;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -50,14 +51,16 @@ class ReadingController extends Controller
      */
     public function lookup(LookUpReadingRequest $request): JsonResponse
     {
-        $link = $this->linkHeldBy($request->string('token')->value());
+        // `validated()`, which holds the body alone (`LookUpReadingRequest::
+        // validationData()`): `input()` would read a query string too.
+        $link = $this->linkHeldBy($request->validated('token'));
 
         // **200, set rather than left to the resource.** A resource wrapping a
         // model created during the request answers 201 by itself, and the ask
         // (#145) answers this same object after creating a reading. The
         // contract says 200 for both: nothing on the frontend addresses a
         // reading.
-        return (new ReadingResource($link, $this->films))
+        return (new ReadingResource($link, $this->filmFor($link)))
             ->response()
             ->setStatusCode(SymfonyResponse::HTTP_OK);
     }
@@ -79,6 +82,14 @@ class ReadingController extends Controller
      */
     private function linkHeldBy(string $token): ReadingLink
     {
+        // **A zero byte ends the lookup before the query does.** libpq reads a
+        // text parameter up to its first zero byte, so `<token>\0anything`
+        // would be looked up as `<token>` and open the link. No token holds
+        // one, so it is the same miss as any other (review of #143).
+        if (str_contains($token, "\0")) {
+            throw new NotFoundHttpException("We can't find this reading.");
+        }
+
         $link = ReadingLink::where('token', $token)->with('reading.cards')->first();
 
         if ($link === null) {
@@ -86,5 +97,17 @@ class ReadingController extends Controller
         }
 
         return $link;
+    }
+
+    /**
+     * The drawn card's film, signed now, or null when nothing was drawn or the
+     * card has no playable film any more. Signing is a local hash, not a call
+     * to the video CDN.
+     */
+    private function filmFor(ReadingLink $link): ?Playback
+    {
+        $card = $link->reading?->cards->first();
+
+        return $card === null ? null : $this->films->playbackFor($card);
     }
 }

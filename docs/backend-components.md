@@ -114,7 +114,7 @@ Both are put into the container as an immutable `App\Support\RequestContext`, wh
 | `POST /{locale}/gifts/redeem` | Spends it, 20/min, under a row lock |
 | `POST /{locale}/readings/lookup` | What a reading link holds, 60/min on its own bucket (`readings-lookup`), token in the body. Every answer `no-store`, through `RefuseToBeStored`. #143 |
 
-**The two gift routes and the reading lookup are POSTs for a read**, because the code is a bearer credential and a path segment lands in every access log between the browser and here, which is the same argument `POST /orders/status` makes for the pay token. **They sit behind the language segment** and orders and payment do not, because these two genuinely answer content: the lookup carries the reading's copy, in the language the visitor opened the link in.
+**The two gift routes and the reading lookup are POSTs for a read**, because the code is a bearer credential and a path segment lands in every access log between the browser and here, which is the same argument `POST /orders/status` makes for the pay token. **They sit behind the language segment** and orders and payment do not, because ~~these two~~ all three (28 December 2026, #143 added the reading lookup) genuinely answer content: the gift lookup and the reading lookup carry the reading's or the card's copy, in the language the visitor opened the link in.
 
 **The third argument to every `throttle` is a key prefix and is load bearing.** Without it, Laravel keys a guest's limiter on domain and IP alone, so every throttled route in the file shares one counter and the strictest limit applies to their sum. This was a real defect found on staging: six orders refused the next password reset.
 

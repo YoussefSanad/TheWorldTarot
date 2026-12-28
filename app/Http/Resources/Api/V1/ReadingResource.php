@@ -2,11 +2,11 @@
 
 namespace App\Http\Resources\Api\V1;
 
-use App\Contracts\FilmSource;
 use App\Enums\ReadingStatus;
 use App\Models\Card;
 use App\Models\Reading;
 use App\Models\ReadingLink;
+use App\Support\Playback;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -36,7 +36,13 @@ class ReadingResource extends JsonResource
 {
     public static $wrap = null;
 
-    public function __construct(ReadingLink $link, private FilmSource $films)
+    /**
+     * The drawn card's film arrives signed, from the controller, as
+     * `CardController` hands `RevealCardResource` its playback: signing is the
+     * caller's work and this only formats it (review of #143). Null when
+     * nothing was drawn or the card has no playable film any more.
+     */
+    public function __construct(ReadingLink $link, private ?Playback $film)
     {
         parent::__construct($link);
     }
@@ -99,8 +105,8 @@ class ReadingResource extends JsonResource
      * The drawn card: `CardResource`'s fields, the way up it was dealt, and its
      * film.
      *
-     * **The film is signed on every answer**, so asking again is how the page
-     * renews it (`API_CONTRACT.md`, "Rules about playback URLs"). Null when the
+     * **The film is signed on every answer**, by the controller, so asking
+     * again is how the page renews it (`API_CONTRACT.md`, "Rules about playback URLs"). Null when the
      * card has no playable film any more, which is not an error: the reading
      * still stands.
      *
@@ -110,13 +116,11 @@ class ReadingResource extends JsonResource
      */
     private function drawn(Card $card, Request $request): array
     {
-        $playback = $this->films->playbackFor($card);
-
         return array_merge((new CardResource($card))->toArray($request), [
             'reversed' => (bool) $card->pivot->reversed,
-            'video' => $playback === null ? null : [
-                'url' => $playback->url,
-                'expires_at' => $playback->expiresAt->toIso8601String(),
+            'video' => $this->film === null ? null : [
+                'url' => $this->film->url,
+                'expires_at' => $this->film->expiresAt->toIso8601String(),
             ],
         ]);
     }

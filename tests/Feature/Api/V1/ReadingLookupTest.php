@@ -412,6 +412,35 @@ it('never answers the deck, the token, a position or any card but the drawn one'
 | Done when: the token is never accepted in a path or a query string.
 */
 
+it('never reads a token from the query string of a POST', function () {
+    $link = ReadingLink::factory()->create();
+    config()->set('app.debug', false);
+
+    // Review of #143: `input()` merges the query string into the body, so a
+    // POST to `...lookup?token=<real>` with no body opened the link. The
+    // contract says the token reaches the API only in a JSON body.
+    $this->postJson("/api/v1/en/readings/lookup?token={$link->token}", [])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('token')
+        ->assertHeader('Cache-Control', 'no-store, private');
+
+    $this->postJson("/api/v1/en/readings/lookup?token={$link->token}", ['token' => 'not this one'])
+        ->assertNotFound()
+        ->assertExactJson(['message' => LOST_READING]);
+});
+
+it('does not open a link for its token with a nul byte and more after it', function () {
+    $link = ReadingLink::factory()->create();
+    config()->set('app.debug', false);
+
+    // libpq reads a text parameter up to its first zero byte, so without a
+    // check `<token>\0anything` would be looked up as `<token>`. Only somebody
+    // holding the token could do it, but the lookup should be exact.
+    lookingUpReading($link->token."\0anything")
+        ->assertNotFound()
+        ->assertExactJson(['message' => LOST_READING]);
+});
+
 it('takes the token in a body only, never in a path or a query string', function () {
     $link = ReadingLink::factory()->create();
 

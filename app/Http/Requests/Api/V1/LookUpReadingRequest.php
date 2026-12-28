@@ -17,6 +17,19 @@ use Illuminate\Foundation\Http\FormRequest;
 class LookUpReadingRequest extends FormRequest
 {
     /**
+     * **The body alone, never the query string.** Laravel's `input()` merges
+     * the two, so without this a POST to `...lookup?token=...` with no body
+     * would open the link and the token would sit in every access log on the
+     * way, which is what this endpoint exists to prevent (review of #143).
+     *
+     * @return array<string, mixed>
+     */
+    public function validationData(): array
+    {
+        return $this->getInputSource()->all();
+    }
+
+    /**
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array

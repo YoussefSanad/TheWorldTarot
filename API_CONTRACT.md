@@ -708,7 +708,7 @@ Two things worth having in writing, because the frontend can neither see them no
 
 ### Readings
 
-~~**Not built yet.**~~ **Lookup is built (#143, 28 December 2026), live on staging once deployed; ask is not built yet (#145).** Designed 26 December 2026 in the plan on backend #139 and written here 27 December 2026 by #140, so both sides build against one shape. Each endpoint below says where it stands. The decisions are `docs/adr/0007-the-pick-is-the-one-card-ask.md`.
+~~**Not built yet.**~~ (until 28 December 2026) **Lookup is built (#143, 28 December 2026), live on staging once deployed; ask is not built yet (#145).** Designed 26 December 2026 in the plan on backend #139 and written here 27 December 2026 by #140, so both sides build against one shape. Each endpoint below says where it stands. The decisions are `docs/adr/0007-the-pick-is-the-one-card-ask.md`.
 
 **What this is.** A One Card Reading is bought, and then everything happens on one private page: the question, the shuffle, the pick, the film and the reading. **A reading link** is how the buyer reaches that page, now and later. It is minted at settlement, one per paid One Card line, and it **works forever**. There is no account involved: the link is the whole authority, and a forwarded link works for whoever holds it. That is accepted, as M7 decision 2 accepted it.
 
