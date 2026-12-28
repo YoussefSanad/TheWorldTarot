@@ -7,6 +7,7 @@ use App\Contracts\NewsletterList;
 use App\Contracts\PaymentGateway;
 use App\Http\Controllers\Api\V1\CardController;
 use App\Http\Controllers\Api\V1\CardVideoController;
+use App\Http\Controllers\Api\V1\ReadingController;
 use App\Models\Customer;
 use App\Observers\TranslatableContentObserver;
 use App\Services\Payments\PaymentMethods;
@@ -43,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
         $this->app->when(CardVideoController::class)
             ->needs(FilmSource::class)
             ->give(fn () => $this->app->make(config('viewing-room.source')));
+
+        // What a One Card reading plays, named in config/reading.php (#143).
+        // Its own key, so what a buyer's reading page plays can change without
+        // reaching into the public reveal or the Viewing Room.
+        $this->app->when(ReadingController::class)
+            ->needs(FilmSource::class)
+            ->give(fn () => $this->app->make(config('reading.film')));
 
         // How money is collected, named in config/payments.php.
         //

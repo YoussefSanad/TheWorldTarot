@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\OrderPaymentStatusController;
 use App\Http\Controllers\Api\V1\PaymentMethodController;
 use App\Http\Controllers\Api\V1\PayOrderController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ReadingController;
 use App\Http\Controllers\Api\V1\RegisterController;
 use App\Http\Controllers\Api\V1\ResetPasswordController;
 use App\Http\Controllers\Api\V1\SessionController;
@@ -322,6 +323,36 @@ Route::prefix('v1')->group(function () {
         Route::post('/gifts/redeem', [GiftController::class, 'redeem'])
             ->middleware('throttle:20,1,gifts-redeem')
             ->name('gifts.redeem');
+
+        /*
+        | What a reading link holds. #143, epic #139, ADR 0007 (#140). The ask
+        | joins it in #145. `API_CONTRACT.md`, "Readings".
+        |
+        | **POST for a read**, because the token is a bearer credential that
+        | works forever, and a path segment or a query string lands in every
+        | access log between the browser and this application. The gift
+        | lookup above takes its code the same way and for the same reason.
+        |
+        | **Behind the language segment**, like the gifts, because the answer
+        | carries the drawn card's copy in the path's language.
+        |
+        | **`RefuseToBeStored` first, so it wraps the throttle's 429 as well.**
+        | A 200 holds a thirty minute film credential and somebody's private
+        | reading, and the contract says every answer, refusals included, is
+        | `no-store`. `POST /orders/enter` is ordered the same way.
+        |
+        | **Sixty a minute, the loosest limit in this group**, because the page
+        | polls every two seconds while a reading is written, thirty a minute
+        | from one open tab. It is an abuse limit and not the defence: the
+        | token's 285 bits are, which `ReadingLink::mintToken()` carries.
+        |
+        | **Its own throttle key prefix**, per the note at the top of this
+        | file, so polling here never spends the ask's allowance or anybody
+        | else's.
+        */
+        Route::post('/readings/lookup', [ReadingController::class, 'lookup'])
+            ->middleware([RefuseToBeStored::class, 'throttle:60,1,readings-lookup'])
+            ->name('readings.lookup');
 
         // The Viewing Room, and no longer the only route answering with a
         // credential. It is still the only one that charges for it.
