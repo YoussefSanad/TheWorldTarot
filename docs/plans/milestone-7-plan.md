@@ -2,6 +2,8 @@
 
 Drafted 11 August 2026. **Not approved, not started.**
 
+> **Note, 27 December 2026 (#140): `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139 are the authority for the One Card Reading where this plan disagrees with them.** The One Card Experience was planned on #139 (plan comment https://github.com/YoussefSanad/TheWorldTarot/issues/139#issuecomment-8093249304) and is built by #140 to #148 and frontend #202 to #214. What this plan no longer governs: **the card is drawn at the buyer's pick, not in `MarkOrderPaid`**; settlement mints a reading link and a fixed deck instead; the question is asked after payment, not at checkout; the address is a token on a `reading_links` row minted at settlement, in the fragment of `/your-reading/#<token>`, not a token on the order minted at placement; the page reads `POST /{locale}/readings/lookup`, not `GET /orders/{token}`; a customer request (the ask) now starts a generation; reversals are included; and there is no `refunded` state. Each sentence below that says otherwise carries a pointer to ADR 0007. The rest, the claim, the by-hand fallback, the stored-then-revealed reading and the link that lasts forever, stands.
+
 `CLAUDE.md` section 5 describes M7 as "AI fulfillment of the One Card Reading: OpenAI service, payment gating, rate limiting, idempotency. Not a new product, a `fulfillment` change on the existing One Card row." That description assumed the AI simply replaced Jennifer at the keyboard and the reading arrived the way a written one does.
 
 **The brief has changed, and it is larger than a fulfillment swap.** What was described on 11 August 2026 is a place a customer arrives at rather than a document they receive:
@@ -18,7 +20,7 @@ The reading being a stored thing somebody revisits is the part with the widest c
 
 ## Goal
 
-Paying for the One Card Reading draws a card, writes a reading against that card and the question the customer asked, and delivers both as a page on the website that plays and reveals rather than a document that arrives. The card, the reading and the question are stored against the order line the moment they exist, so the page renders identically the first time and the hundredth. Nothing is ever written twice for one purchase, nothing is written at all without confirmed payment, and a reading that cannot be written falls back to a person rather than leaving a paying customer looking at an apology.
+(27 December 2026: the card is drawn at the buyer's pick, not at payment. See the note at the top and `docs/adr/0007-the-pick-is-the-one-card-ask.md`.) Paying for the One Card Reading draws a card, writes a reading against that card and the question the customer asked, and delivers both as a page on the website that plays and reveals rather than a document that arrives. The card, the reading and the question are stored against the order line the moment they exist, so the page renders identically the first time and the hundredth. Nothing is ever written twice for one purchase, nothing is written at all without confirmed payment, and a reading that cannot be written falls back to a person rather than leaving a paying customer looking at an apology.
 
 ## Out of scope, and who owns it
 
@@ -51,7 +53,7 @@ Paying for the One Card Reading draws a card, writes a reading against that card
 
 One row per reading, keyed to the order line that bought it, holding the drawn card, the question as it was asked, the language, the text and its state.
 
-**The address is a token on the order, not on the reading.** Settled while walking the journey on 11 August 2026, and the reason is the moment of arrival. The customer comes back from paying before this system necessarily knows they paid, so the page they land on has to have an address that existed before the money moved. A token minted when the order is placed has one. A token minted when the reading is created does not exist yet at the moment somebody needs to be sent to it.
+~~**The address is a token on the order, not on the reading.**~~ **27 December 2026: superseded for the One Card Reading by `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139.** The address is a token on a `reading_links` row minted at settlement, and the confirmation page waits for settlement before opening it. Settled while walking the journey on 11 August 2026, and the reason is the moment of arrival. The customer comes back from paying before this system necessarily knows they paid, so the page they land on has to have an address that existed before the money moved. A token minted when the order is placed has one. A token minted when the reading is created does not exist yet at the moment somebody needs to be sent to it.
 
 It is the better shape anyway. One purchase is one page, so an order holding a reading and a pass is one place to land rather than two, and a three card reading later is one page with three cards rather than three addresses. The token is minted at placement, returned by `POST /orders`, used as the return address after payment, carried in the email, and never changes.
 
@@ -82,7 +84,7 @@ This costs almost nothing, because `ManualPdf` fulfillment, the `ReadingToWrite`
 
 ### The paywall is the row, not the endpoint
 
-`CLAUDE.md` hard rule 7 says never call the AI without confirming completed payment. The structural version of that rule: **nothing but `MarkOrderPaid` may create a reading row, and nothing but a reading row may cause a call to the writer.** There is no endpoint a customer can reach that starts a generation, so there is no gate on such an endpoint to get wrong. Reading endpoints only ever read.
+`CLAUDE.md` hard rule 7 says never call the AI without confirming completed payment. The structural version of that rule: ~~**nothing but `MarkOrderPaid` may create a reading row, and nothing but a reading row may cause a call to the writer.** There is no endpoint a customer can reach that starts a generation, so there is no gate on such an endpoint to get wrong. Reading endpoints only ever read.~~ **27 December 2026: superseded for the One Card Reading by `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139.** The ask, a customer request, now creates the reading and starts the generation. Hard rule 7 still holds by structure: only settlement mints a reading link, no link means no reading row, and a unique `readings.order_line_id` plus the job's claim allow one writer call per purchase.
 
 ### Idempotency is keyed to the order line, not the order
 
@@ -163,7 +165,7 @@ So the page asks about its token and is told one of four things, and it can meet
 | `ready` | The reading is written | Everything, including the text | Reveals it |
 | `by_hand` | Nobody could write it | The order, and an explanation | Says the reading is being finished personally and will arrive by email |
 
-The card and the film are in the response at `preparing`, before a word of the reading exists. **That is the entire reason the card is drawn at the moment of payment rather than at first view**, and it is what turns the wait into the experience instead of a spinner.
+The card and the film are in the response at `preparing`, before a word of the reading exists. ~~**That is the entire reason the card is drawn at the moment of payment rather than at first view**~~ (**27 December 2026: superseded for the One Card Reading by `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139.** The card is drawn at the pick, from a deck fixed at payment, so a refresh still cannot draw a second card.), and it is what turns the wait into the experience instead of a spinner.
 
 ### 5. Preparing, which is where the film goes
 
@@ -345,7 +347,7 @@ Two implementations ship, and both earn their place exactly as `ManualSettlement
 
 ### 4. Drawing a card and starting a reading at the moment of payment
 
-**Builds.** `Fulfillment::AiReading`, and `ProductKey::OneCard` returning it. A `BeginReading` action: draw a card, create the row, dispatch the job. Called from `MarkOrderPaid`'s existing fulfillment loop, which grows one branch.
+~~**Builds.** `Fulfillment::AiReading`, and `ProductKey::OneCard` returning it. A `BeginReading` action: draw a card, create the row, dispatch the job. Called from `MarkOrderPaid`'s existing fulfillment loop, which grows one branch.~~ **27 December 2026: superseded for the One Card Reading by `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139.** `Fulfillment::AiReading` stays; settlement mints the reading link and the fixed deck (#142), and the pick creates the row and dispatches the job (#145).
 
 **The pool is cards on the website in the order's language that have a film ready to play**, per decision 3. Same narrowing the homepage draw applies, reached the same way, through the video source rather than by a controller knowing what a playable card is.
 
@@ -362,7 +364,7 @@ An order holding an AI reading and nothing manual is not put on her list and doe
 
 `fulfilled_at` is stamped when the reading is ready, not when the money lands, because a reading nobody can read yet is not delivered.
 
-**Tests.** That paying for a One Card draws exactly one card and creates exactly one row. That settling the same order twice creates one reading and dispatches one job. That the card drawn is always one with a ready film, and always in the order's language. **That an empty pool produces a reading with no card, on her list, with the customer told, and never an exception out of `MarkOrderPaid`.** That an order with no reading in it creates nothing. That the pass and the hand written path behave exactly as they did, which is the regression that matters most here.
+**27 December 2026: superseded for the One Card Reading by `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139.** The tests below describe the draw in settlement, which is not built; #142 and #145 carry the tests that replace them. **Tests.** That paying for a One Card draws exactly one card and creates exactly one row. That settling the same order twice creates one reading and dispatches one job. That the card drawn is always one with a ready film, and always in the order's language. **That an empty pool produces a reading with no card, on her list, with the customer told, and never an exception out of `MarkOrderPaid`.** That an order with no reading in it creates nothing. That the pass and the hand written path behave exactly as they did, which is the regression that matters most here.
 
 **What could go wrong.** `MarkOrderPaid` is the most load-bearing action in the system and now does more inside its transaction. The draw is a single query and the dispatch is after commit, both where the access grant already sits. The genuinely new risk is decision 3's: on the day of launch the pool is the thing to check, and the count exists so that checking it is possible.
 

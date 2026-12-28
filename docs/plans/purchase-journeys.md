@@ -97,7 +97,7 @@ Three ways to answer it, and this needs a decision:
 Somebody buys a One Card Reading, a Three Card Reading and a pass in one basket. One order, one payment, three fulfillments:
 
 - The pass is granted at the instant of payment and needs nobody
-- The One Card draws and writes itself, and appears on their page
+- ~~The One Card draws and writes itself, and appears on their page~~ The One Card gets a reading link at payment; the buyer asks, picks a card and the reading writes itself on their page (27 December 2026, `docs/adr/0007-the-pick-is-the-one-card-ask.md`)
 - The Three Card waits for Jennifer, and **the order is not fulfilled until she has done her half**, because half delivered is not delivered
 
 `MarkOrderPaid` already handles all three correctly. The thing that does not handle it is **the confirmation email**, which says one thing about the whole order. `milestone-7-journeys.md` flags this for the One Card Reading and the pass makes it worse: an email telling somebody to allow a little time, about an order containing a pass they could be using right now, is wrong in the direction that loses the sale.

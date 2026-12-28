@@ -26,6 +26,15 @@ Status: in use as of 22 October 2026. The frontend builds against it, so changes
 
 **Updated 24 November 2026, backend #135: every pass buyer is signed in after paying, and the password link moves to a separate welcome email.** Two changes, both at the client's request or by our decision on that date. ~~An existing account is never entered~~: `POST /api/v1/orders/enter` now answers 200 for an account that already has a password or already has an order, so a repeat buyer lands in the Viewing Room signed in exactly like a new one. And the receipt carries **no** set or reset link any more: every pass buyer receives the receipt (with "Enter the Viewing Room" as its button) and then a **welcome email**, subject "Welcome to the Viewing Room", carrying a secure link to set a password for future visits. An unclaimed account's link opens `/set-password/`, a claimed account's opens `/reset-password/`, with the same words; both carry `next=%2Fviewing-room%2F` and last 60 minutes. A reading buyer gets no welcome email. Your side is frontend #192, copy only.
 
+**Updated 27 December 2026, backend #140, epic #139: the One Card Reading becomes a page of its own, reached by a private reading link.** None of it is built yet, and each piece below names the ticket that builds it. Four changes, all in section 2:
+
+- **Two new endpoints under "Readings"**, `POST /api/v1/{locale}/readings/lookup` (#143) and `POST /api/v1/{locale}/readings/ask` (#145). Both take the reading link's token **in the JSON body only**, never in a path or a query string
+- **`POST /api/v1/orders/status` gains one key, `reading_url`** (#146). `status` is unchanged
+- **`one-card` stops taking a question at checkout** (`allows_question: false`) **and is sold one at a time** (#142). Its question is asked after payment, on the reading page
+- **The page the link opens is `{your site}/your-reading/#<token>`**, with the token in the fragment. Why, under "Readings"
+
+The decisions behind them are `docs/adr/0007-the-pick-is-the-one-card-ask.md`. Your side is frontend #202 to #214, built against this section with mocked responses, and pointed at staging only once each backend ticket is deployed there.
+
 **Updated 11 November 2026, backend #122, and it changes a rule this document stated: ~~`POST /api/v1/orders/status` can now send an email back.~~** ~~For a first-time Viewing Room pass buyer, for fifteen minutes after their order settles, the answer carries the receipt's own set-password link, whose query string holds their address.~~ **Retired 14 November 2026, backend #128's second step: `/orders/status` sends no link and no email back again.** ~~Two keys~~ ~~arrive~~ ~~still arrive on every answer, `set_password_link` and `set_password_url`, under the endpoint in section 2, and they now always say `"none"` and `null`.~~ **Removed 14 November 2026, backend #131: neither key arrives any more**, and the answer is `{ "status": "..." }` alone, as it was before #122. **And `POST /api/v1/orders/pay` takes the pay token in the body**, replacing `POST /api/v1/orders/{pay_token}/pay`, which stays only until your site has moved (frontend #170) and then goes. Your side of both is frontend #170.
 
 **Updated 14 November 2026, backend #128, decided in #126: paying signs a first-time pass buyer in.** `POST /api/v1/orders/enter`, under "Orders" in section 2, takes the pay token in the body and starts the same cookie session `/login` does, once, for fifteen minutes after settlement, and only for an account that payment made. Your side is frontend #185, which replaces #170's "Set your password" button with going straight to `/viewing-room/`. ~~**The claim link on `/orders/status` is still answered until #185 is on staging**, then~~ **Done 14 November 2026, backend #128's second step:** `set_password_link` answers `"none"` and `set_password_url` `null` for good, ~~and the keys stay so nothing reading them breaks. Removing them is a follow-up once your site has stopped reading them.~~ **and both keys were removed the same day, backend #131**, once your site had stopped reading them (frontend #186). Your production site never read them.
@@ -122,7 +131,8 @@ Everything on sale, in the order the client arranged them.
 - **`key` is the product's permanent identifier and its URL segment.** It is the same in every language, it is never edited, and it is a fixed set: `one-card`, `three-card`, `month-ahead`, `in-depth`, later `viewing-room-pass`, plus `rush-24h`, which **is cancelled and will never be sold** — see section 9. It remains in the enum only because it is unseeded, and our tests use it as their example of a key nobody seeded. The generated specification carries it as an enum, so you can build an exhaustive switch over it and let your compiler tell you when we add one
 - `type` is `reading`, `pass` or `addon`, so you can map presentation to it. **Changed 20 August 2026: this list now contains the viewing room pass as well as the readings**, so `type` is how you tell them apart rather than something you can currently ignore. See the note below
 - `allows_question` means the customer may attach a question when buying. It is never required of them
-- **`is_giftable` means this product may be bought for somebody else**, added 2 September 2026 with gifting and **not live until the gifting work lands**. It is `true` for `three-card`, `month-ahead` and `in-depth`, and `false` for `one-card` and the pass. **Draw `GIFT A READING` from this field and never from a list you hold**, exactly as you already draw the question field from `allows_question`: a gift object sent on a line that is not giftable is a 422, so a hardcoded toggle is a button that refuses on submit. The two fields are independent, and `one-card` is the product that proves it: it takes a question and cannot be gifted
+- **`one-card` answers `allows_question: false` from backend #142**, added 27 December 2026 (#140). The example above shows it as it answers today. Its question is asked after payment, on the reading page, and sent with `POST /api/v1/{locale}/readings/ask`, so the One Card page draws no question field. Read the field rather than knowing this, as you already do
+- **`is_giftable` means this product may be bought for somebody else**, added 2 September 2026 with gifting and **not live until the gifting work lands**. It is `true` for `three-card`, `month-ahead` and `in-depth`, and `false` for `one-card` and the pass. **Draw `GIFT A READING` from this field and never from a list you hold**, exactly as you already draw the question field from `allows_question`: a gift object sent on a line that is not giftable is a 422, so a hardcoded toggle is a button that refuses on submit. The two fields are independent~~, and `one-card` is the product that proves it: it takes a question and cannot be gifted~~. **Struck 27 December 2026 (#140):** from backend #142 `one-card` takes no question at checkout and cannot be gifted, so it no longer proves anything. The fields stay independent, and you still read each one on its own
 - `price` is exactly one price, in the currency this request resolved to. See section 5
 
 **A product appears only in the languages it is finished in.** If a reading is added after Spanish goes live, it is in the English list immediately and joins the Spanish list when its Spanish copy is written. So the two lists can legitimately differ in length, and a language switcher on a product page should hide any language that product is not available in.
@@ -436,7 +446,9 @@ No language segment: an order is the same order whatever language it was placed 
 - **An email with no account gets one made for it**, with no password. It cannot be signed in to until a password is set. **A claim link arrives only when the paid order grants Viewing Room access**, and never when an order is placed. A reading buyer is sent nothing about an account at all and sets a first password through `/api/v1/forgot-password` if they ever want to sign in
 - **`currency` is required and is taken exactly as sent.** No detection happens here. It is one currency for the whole order, because a basket priced in two has no total. An unsupported one is a 422 rather than a fallback
 - **`quantity` defaults to 1**, maximum 10 per line. At most 10 lines
+- **A `one-card` line takes `quantity` 1 only, from backend #142.** Above 1 is a 422 on `lines.N.quantity`. One line is one reading link and one reading, so a line cannot mean two. Two `one-card` lines in one basket are still allowed, and each gets its own link. Added 27 December 2026 (#140)
 - **`question` is refused with a 422 on any product whose `allows_question` is false**, and is never required on one where it is true
+- **From backend #142 that includes `one-card`**: a `question` on a `one-card` line is a 422 on `lines.N.question`, by the rule above and with nothing new to handle. **The first line of the example request above is therefore refused from #142.** It was written when `one-card` took a question and is kept as written; read it as `three-card`. Added 27 December 2026 (#140)
 - **`gift` makes the line a present for somebody else**, added 2 September 2026 and **not live until the gifting work lands**. Four fields, and the whole of the buyer's side of gifting:
   - **`recipient_email`** is where the code is sent, and it is required. **Collect it twice on your side**, because the buyer never receives the code and a typo'd address is otherwise unrecoverable: nothing on this side can tell that a gift mail arrived nowhere
   - **`signature`** is who it is from, required, and it is not a name. It is what the recipient's mail is signed and subject-lined with, so "Mum" is a truer answer than what is on the card, and an order may carry no name at all. An unsolicited mail carrying a code and a link from a brand somebody has never bought from is shaped exactly like phishing, and **a named sender is the strongest signal it is real**
@@ -539,7 +551,17 @@ No language segment: an order is the same order whatever language it was placed 
 - **The values are Stripe's, and the set can grow.** Today: `requires_payment_method`, `requires_confirmation`, `requires_action`, `processing`, `requires_capture`, `canceled`, `succeeded`. **Treat an unrecognised one as "we do not know yet" and poll again**, never as a failure
 - **An order with no payment started yet answers `requires_payment_method`**, which is the same thing your polling does with it: nothing has been collected
 - **An order settled by hand answers `succeeded`**, ~~or by a gift code~~ **struck 2 September 2026**, so a confirmation screen has one path rather than two. A gift is paid for when it is bought, so the order behind a redeemed code answered `succeeded` months before anybody redeemed anything, and **a redemption never calls this endpoint at all**
-- ~~**Nothing else about the order comes back.** Not the amount, not the email, not the id, exactly as on `/pay`~~ ~~**Changed 11 November 2026, backend #122: the email can come back, inside `set_password_url`, and only there.**~~ **Restored 14 November 2026, backend #128: nothing else about the order comes back**, the email included, because ~~`set_password_url` is always `null`~~ no link key comes back at all (backend #131, the same day). Still never the amount or the id
+- ~~**Nothing else about the order comes back.** Not the amount, not the email, not the id, exactly as on `/pay`~~ ~~**Changed 11 November 2026, backend #122: the email can come back, inside `set_password_url`, and only there.**~~ **Restored 14 November 2026, backend #128: ~~nothing else about the order comes back~~**, the email included, because ~~`set_password_url` is always `null`~~ no link key comes back at all (backend #131, the same day). Still never the amount or the id. **Amended 27 December 2026, backend #140: one more key comes back from #146, `reading_url`**, below. Nothing else about the order does, and still never the email, the amount or the id
+- **`reading_url` is added by backend #146, not built yet.** Present on every 200 once #146 is deployed:
+
+  ```json
+  { "status": "succeeded", "reading_url": "https://theworldtarot.com/your-reading/#kQ3rN8xvT1sLb0Zy..." }
+  ```
+
+  - **A string once the order is settled and holds a One Card line with a minted reading link**, and `null` otherwise. That includes the window between Stripe saying `succeeded` and our webhook settling the order, so **a `succeeded` with a `null` link means ask again**, on the backoff you already run. Every other order answers `null` for good
+  - **The website places one line per order, so this is the first One Card line's link.** A basket holding two would get the first; both are in the receipt
+  - **It is the whole address and you open it as it is.** We build it, from `frontend.paths.reading_link` on our side, so the page can never assemble half a link. The token in it is a bearer credential: open the link, do not log it, send it to analytics or store it anywhere but the page that opens it
+  - **`status` is unchanged**, and the existing key keeps its meaning. `RefusesAnybodyElse` still applies here, so a signed in customer asking about somebody else's order is still a 404
 - **An unknown token is a 404**, and so is somebody else's, and the two answer identically. **A signed in customer asking about somebody else's order is a 404** ~~with or without a link behind it~~
 
 #### The claim link, `set_password_link` and `set_password_url`
@@ -684,6 +706,144 @@ Two things worth having in writing, because the frontend can neither see them no
 - `Cache-Control: no-store`
 - Rate limited per address
 
+### Readings
+
+**Not built yet.** Designed 26 December 2026 in the plan on backend #139 and written here 27 December 2026 by #140, so both sides build against one shape. Lookup is #143, ask is #145, and each endpoint below says so. The decisions are `docs/adr/0007-the-pick-is-the-one-card-ask.md`.
+
+**What this is.** A One Card Reading is bought, and then everything happens on one private page: the question, the shuffle, the pick, the film and the reading. **A reading link** is how the buyer reaches that page, now and later. It is minted at settlement, one per paid One Card line, and it **works forever**. There is no account involved: the link is the whole authority, and a forwarded link works for whoever holds it. That is accepted, as M7 decision 2 accepted it.
+
+#### The page address, and why the token is in the fragment
+
+The link is **`{your site}/your-reading/#<token>`**. We build it in `FrontendUrl::readingLink()` from `frontend.paths.reading_link` (env `FRONTEND_READING_LINK_PATH`, default `/your-reading/`). It appears in the receipt (#146) and in `reading_url` on `POST /api/v1/orders/status` (#146). Tell us if the path is not `/your-reading/`; the trailing slash is part of the address, for the reason the password pages carry one.
+
+- **The token sits in the fragment, after `#`, and not in `?t=`.** A browser never sends a fragment to any server, and never puts one in a `Referer`. So the token stays out of Cloudflare's edge logs, out of your host's logs, and out of every third party the page loads, while still being "in the page address" so the link in an email simply works
+- **Read it from `location.hash` on the client**, and send it to us **only in a JSON request body**. Never in a path, never in a query string, never in a header you log. This is frontend #170's rule, applied to a new credential
+- **`Referrer-Policy: strict-origin-when-cross-origin` on that page**, or stricter only where it still sends an origin. `no-referrer` breaks every film on it, because the video CDN refuses a request with no `Referer` (see "Rules about playback URLs"). `unsafe-url` would leak the path. The fragment is never sent under any policy
+- **The token is 48 characters of `A-Z`, `a-z` and `0-9`.** Do not validate it on your side beyond "is there one": we deliberately apply no format rule either, below
+
+#### The reading object
+
+Lookup and ask answer the same shape.
+
+```json
+{
+  "state": "not_asked | writing | ready | by_hand",
+  "deck_size": 22,
+  "asked_at": null,
+  "question": null,
+  "card": null,
+  "reading": null
+}
+```
+
+| Field | Present when | Notes |
+|---|---|---|
+| `state` | always | `not_asked`, `writing`, `ready` or `by_hand`. A reading being queued and one being written both answer `writing` |
+| `deck_size` | always | 0 to 22. The wheel draws this many cards. **The deck's order is never in any answer**, only its size |
+| `asked_at` | asked | ISO 8601. Show it as "Drawn 26 December 2026" |
+| `question` | asked | `null` when they drew without a question, which means the reading's heading is "For this moment" |
+| `card` | a card was drawn | The fields `GET /cards` answers (`id`, `number`, `name`, `short_description`, `long_description`, `image`, `in_viewing_room`), plus `reversed` (bool) and `video` (`{ "url", "expires_at" }`, or `null` if the card has no playable film any more). Card copy is in the path's language |
+| `reading` | `ready` | `{ "sections": { "card": "…", "answer": ["…", "…"], "carry": "…" } }`. **Plain text: render it as text, never as HTML** |
+
+Every key is present on every answer, `null` where the table says it is absent. `card` is `null` in `by_hand` only when the deck was empty.
+
+```json
+{ "state": "not_asked", "deck_size": 22, "asked_at": null, "question": null, "card": null, "reading": null }
+```
+
+```json
+{
+  "state": "writing",
+  "deck_size": 22,
+  "asked_at": "2026-12-26T10:03:11+00:00",
+  "question": "What should I focus on in my work this month?",
+  "card": {
+    "id": 18, "number": 17, "name": "The Star",
+    "short_description": "…", "long_description": "…",
+    "image": "https://…/the-star.webp", "in_viewing_room": true,
+    "reversed": true,
+    "video": { "url": "https://vz-….b-cdn.net/bcdn_token=…/playlist.m3u8", "expires_at": "2026-12-26T10:33:11+00:00" }
+  },
+  "reading": null
+}
+```
+
+```json
+{ "state": "ready", "…": "as writing", "reading": { "sections": { "card": "…", "answer": ["…", "…"], "carry": "Hope returns with the first small step." } } }
+```
+
+- **`card.video` obeys every rule under "Rules about playback URLs"**: thirty minutes, never cached, never stored, and a `Referer` on the request. Every 200 that carries a card signs a fresh one, so ask again rather than renewing it some other way
+- **`card.reversed` is the orientation the card was dealt in.** It is fixed per purchase and never changes
+- **The reading's words reach you only here.** They are never emailed
+
+#### POST /api/v1/{locale}/readings/lookup
+
+**Not built yet, tracked in backend #143.** What a reading link holds, without changing anything.
+
+```json
+{ "token": "…" }
+```
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | the reading object | |
+| 404 | `{ "message": "We can't find this reading." }` | Unknown token. There is no other kind of 404 |
+| 422 | `{ "message", "errors": { "token": [...] } }` | `token` missing or not a string |
+| 429 | `{ "message" }` + `Retry-After` | Above **60 a minute** per address, on its own allowance (`readings-lookup`). Loose because the page polls every 2 s while writing |
+
+- **`token` is required and a string, with no length or format rule**, for the reason `POST /gifts/lookup` gives: a format rule turns 422 versus 404 into an oracle. Anything that is a string and not a token is the same 404
+- **It only reads.** Every 200 with a card signs a fresh 30 minute film URL; signing is a local hash, not a call to the video CDN
+- **Poll it while `state` is `writing`**, every 2 s, and back off on a network failure or a 5xx
+- `Cache-Control: no-store` on **every** answer, refusals, 422 and 429 included
+
+#### POST /api/v1/{locale}/readings/ask
+
+**Not built yet, tracked in backend #145.** **The pick.** This is the moment the reading starts existing: the card at the picked position is the reading's card, the question is the question of record, and the writing starts.
+
+```json
+{ "token": "…", "position": 7, "question": "What should I focus on this month?" }
+```
+
+- **`position`**: required integer, at least 0. On a first ask it must be below `deck_size`. It is the index on the wheel, and **the card at a position is fixed per purchase**, so the same position always gives the same card and orientation for one link
+- **`question`**: optional, nullable string, at most **300 characters**, trimmed. An empty string becomes `null`, which is "drew without a question"
+
+What happens, in one transaction holding a lock on the link:
+
+1. **Unknown token: 404**, the same body as lookup
+2. **A reading already exists for this link: 200 with it, unchanged.** `position` and `question` are ignored. A repeat ask returns the same card, whether it is a retry, a refresh or a second tab. Nothing is drawn or written twice
+3. **`position` at or above `deck_size`: 422 on `position`**
+4. **Otherwise the reading is created**, its card taken from the deck at `position`, and the writing is queued after the transaction commits. The answer is 200 with `state: "writing"` and the card with its film
+
+| Status | When |
+|---|---|
+| 200 | First ask, or any repeat. **Never 201**, as with `gifts/redeem` |
+| 404 | Unknown token, body `{ "message": "We can't find this reading." }` |
+| 422 | `position` missing, not an integer, negative or out of range; `question` too long or not a string; `token` missing |
+| 429 | Above **20 a minute** per address, on its own allowance (`readings-ask`), with `Retry-After` |
+
+- **There is no 409.** Nothing about a valid token makes asking wrong; asking again is answered with the reading
+- **Request the film the moment this answers.** The card and its signed film arrive here, before a word of the reading exists, so the film covers the writing. Then poll lookup for `ready`
+- **A reading that cannot be written answers `by_hand`**, and so does one whose deck was empty. Jennifer finishes it personally and it reaches the buyer by email. **Not an error**, and never render it as one
+- **The question is sent here and nowhere else.** There is no question at checkout for `one-card` (section 2, `/products`)
+- `Cache-Control: no-store` on **every** answer, refusals included
+
+#### The states the page renders
+
+Five, and the page can meet any of them first.
+
+| State | API | First visit | Later visits |
+|---|---|---|---|
+| Not asked | `not_asked` | The question | The same. Anything before the pick is safe to lose |
+| Writing | `writing` | The draw, then "Your reading is being written…", polling every 2 s. After 45 s: "This is taking a little longer than usual. You can close this page and come back from the link in your email." | Card at rest, "Drawn {date}", the waiting line, polling |
+| Ready | `ready` | The reveal, then the reading section by section | At rest: card, full reading, "Drawn {date}", **Watch the reveal again**. Nothing animates in |
+| By hand | `by_hand` | The card stays if one was drawn. "Jennifer is finishing your reading personally. It will reach you by email." Never an error | The same |
+| Unknown link | 404 | "We can't find this reading." and a link to `/contact/` | The same |
+
+- **A network failure or a 5xx is not a state.** Show "We couldn't reach your reading. Try again." with a retry, and back off the polling
+- **"First visit" means the page saw `not_asked` during this page load and the pick happened here.** Any other arrival is a later visit
+- **There is no `refunded` state**, because there are no refunds (decided 25 August 2026, restated on #139 on 26 December 2026)
+- The words in this table are the plan's; yours to change, as all copy is
+
 ### POST /api/v1/newsletter
 
 **Joining the mailing list.** Built 15 August 2026, live on staging and on production. Flat, with no locale segment, and no authentication. **An earlier version of this document listed newsletter signup under "not built yet", which was true when written and is not now.**
@@ -806,6 +966,8 @@ On 422, `errors` is keyed by field name with an array of messages per field, and
 
 **409 was added 2 September 2026, with gifting, and it has exactly one caller: a gift code that has already been spent.** Live since 3 September 2026, on `POST /gifts/redeem`, keyed to `code`. It carries a 422's body so your existing error handling reads it unchanged, and it is a separate status because a 422 says "fix what you sent and send it again" and there is nothing here to fix.
 
+**The readings endpoints have one 404 and it has one body**, `{ "message": "We can't find this reading." }`, added 27 December 2026 with #140 and not built yet (#143, #145). It is the answer for an unknown token, a malformed one and anything else that is not a reading link, on lookup and on ask alike, so no shape of guess answers differently from another. The readings endpoints answer no 409: a repeat ask is a 200 with the reading.
+
 **Backend validation is authoritative.** Validating with Zod as well is right, but assume every rule is enforced again here and that ours wins. If the two disagree, say so rather than working around it.
 
 ## 8. Caching
@@ -814,7 +976,8 @@ On 422, `errors` is keyed by field name with an array of messages per field, and
 - Content URLs carry the language in the path, so each language caches separately with no configuration at all. Currency is the only remaining variance: sending `?currency=` explicitly makes them cleanly cacheable, relying on country detection does not
 - **`/api/v1/{locale}/cards/draw` must never be cached or stored, by you or by anything between us.** It says so in its own headers, and it holds a signed film as well as a card. Everything else on the cards endpoints is as cacheable as the readings
 - **`/api/v1/{locale}/cards/{id}/video` must never be cached or stored either**, for the same reason: the answer is a signed credential rather than content
-- **Both of those mean a service worker and a persisted store too.** Either one turns half an hour of exposure into however long it keeps the URL, which is the single easiest way to undo the paywall from your side
+- **`/api/v1/{locale}/readings/lookup` and `/readings/ask` must never be cached or stored either**, added 27 December 2026 (#140). A 200 holds a thirty minute film credential and somebody's private reading, and they answer `no-store` on every response, refusals included
+- **All three of those mean a service worker and a persisted store too.** Either one turns half an hour of exposure into however long it keeps the URL, which is the single easiest way to undo the paywall from your side
 - `/api/v1/currencies` contains `detected`, which is per-visitor. It must not be cached at a shared edge on URL alone, or one visitor's currency gets served to the next. The CDN cache key accounts for this
 - **`/api/v1/payment-methods` is identical for every visitor and fully cacheable, and cache it briefly** for the reason `/languages` gets the same advice. It is what tells you a way of paying has stopped being offered, so a long cache delays a change you are relying on. Nothing about the visitor varies it
 - **Nothing on the member account or order endpoints is cacheable by anything, ever.** They all answer `Cache-Control: no-store`, and `/api/v1/me` is the dangerous one: it is personal, it looks harmless, and a shared cache holding it hands one customer's name and address to the next visitor

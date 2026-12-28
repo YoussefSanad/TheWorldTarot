@@ -148,6 +148,46 @@ joining for them, and a gift line has nothing to copy.
 _Avoid_: the question (ambiguous the moment both exist), the buyer's question
 (true of the line, and wrong for every gift)
 
+**Reading link**:
+The private address a One Card buyer reaches their reading through,
+`{website}/your-reading/#<token>`, one per paid One Card line. Added 27
+December 2026, #140, decided on epic #139 and recorded in
+`docs/adr/0007-the-pick-is-the-one-card-ask.md`. The token is a **bearer
+credential**, like a gift code: minted by `MarkOrderPaid` and nowhere else, so
+it exists only after payment; 48 random characters; it works forever and for
+whoever holds it. **In the page address it sits only in the fragment**, which no
+server receives, and **it reaches the API only in a JSON request body**, never
+in a path or a query string. Held on `reading_links.token`.
+
+_Avoid_: reading URL as the name of the thing (that is `reading_url`, the key
+that carries it), order token, pay token (that is the order's, and is a
+different credential), share link
+
+**Deck**:
+The cards a One Card buyer picks from, **fixed per purchase at settlement**:
+shuffled once, each card dealt upright or reversed with equal odds, and stored
+in order on `reading_links.deck`. The pick returns the card at that position,
+so the same position always gives the same card the same way up, whatever
+happens to the tab. Drawn from the cards on the website in `en` that have a
+film, so it may hold fewer than 22. **Its order never leaves the backend**;
+the API answers only `deck_size`.
+
+_Avoid_: draw (that is the homepage's stateless `cards/draw`), pool (the cards a
+deck is shuffled from), spread (the wheel the page lays the deck out on)
+
+**By hand**:
+A reading Jennifer writes herself, `ReadingStatus::ByHand`. Every Three Card,
+Month Ahead and In Depth reading is one, and so is a One Card reading the writer
+could not finish or whose deck was empty. **Her working list is readings that
+are undelivered and by hand**, so an AI reading still being written is never
+on it. The buyer of a One Card reading that goes by hand is told by email
+(`ReadingOnItsWay`), and the page says "Jennifer is finishing your reading
+personally". It is never shown as an error. Defined in ADR 0007.
+
+_Avoid_: failed (the buyer is never told anything failed), manual, fallback as
+the name of the state (it is the fallback's destination, and also simply how
+three of the four readings are written)
+
 ## The panel
 
 Also this repository's alone, because nothing on the wire can see a panel.

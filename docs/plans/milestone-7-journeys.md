@@ -65,6 +65,8 @@ Two things in that table are load-bearing and already built.
 
 ## Journey 1: the One Card Reading, lived on the page
 
+> **27 December 2026: superseded for the One Card Reading by `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139.** This journey is the August design. Today's is the flow on #139: the question is asked after payment on the reading page, the buyer picks a card from a deck fixed at settlement, and the page reads `POST /{locale}/readings/lookup` with a token minted at settlement. The rows below that say otherwise are marked.
+
 Delivery is the page, permanently. **Its words are never emailed.** The email exists so they can find their way back.
 
 ### What the customer does
@@ -79,9 +81,9 @@ Delivery is the page, permanently. **Its words are never emailed.** The email ex
 
 | Moment | What happens |
 |---|---|
-| Order placed | The order and its lines written in one transaction, prices captured as they are now, the language recorded, the token minted. Nothing emailed |
-| Payment lands | `MarkOrderPaid` locks the order, moves pending to paid once, and inside that transaction draws **one card from those in that language with a film ready to play** and writes the reading row. After it commits, mail goes out and the writing job is queued |
-| The page asks | `GET /api/v1/orders/{token}`, repeatedly. `awaiting_payment` while the confirmation is still travelling, then `preparing` **carrying the card and a freshly signed film**, then `ready` carrying the text |
+| Order placed | ~~The order and its lines written in one transaction, prices captured as they are now, the language recorded, the token minted. Nothing emailed~~ (27 December 2026, ADR 0007: no language is recorded and no token is minted at placement.) The order and its lines written in one transaction, prices captured. Nothing emailed |
+| Payment lands | ~~`MarkOrderPaid` locks the order, moves pending to paid once, and inside that transaction draws **one card from those in that language with a film ready to play** and writes the reading row. After it commits, mail goes out and the writing job is queued~~ **27 December 2026: superseded for the One Card Reading by `docs/adr/0007-the-pick-is-the-one-card-ask.md` and epic #139.** Settlement mints the reading link and a fixed deck; the card is drawn and the row written at the pick |
+| The page asks | ~~`GET /api/v1/orders/{token}`~~ `POST /{locale}/readings/lookup`, token in the body (27 December 2026, ADR 0007), repeatedly. `awaiting_payment` while the confirmation is still travelling, then `preparing` **carrying the card and a freshly signed film**, then `ready` carrying the text |
 | The job | Claims the reading so a redelivery cannot write a second one, calls the writer, stores the text, marks it ready, sends the email |
 | Every later visit | The same endpoint. `ready` on the first ask, text from the row, film signed again for thirty minutes |
 
