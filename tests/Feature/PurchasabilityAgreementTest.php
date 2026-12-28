@@ -77,8 +77,13 @@ function aBasketThatIs(string $state): array
         // nothing but broken states cannot notice a rule that refuses too
         // much. A rule added to one rendering and forgotten in the other only
         // shows up on a basket the other one lets through.
-        'buying several of something you can buy several of' => ['USD', [
-            ['product' => 'one-card', 'quantity' => 3],
+        // ~~'buying several of something you can buy several of', three on one
+        // line~~ Refused since 28 December 2026 (#151): a line is one thing,
+        // so several of something is several lines.
+        'buying several of something as several lines' => ['USD', [
+            ['product' => 'one-card'],
+            ['product' => 'one-card'],
+            ['product' => 'one-card'],
         ]],
         'asking a question of something that takes one' => ['USD', [
             ['product' => 'one-card', 'question' => 'Will the move be right for me?'],
@@ -122,6 +127,7 @@ function aBasketThatIs(string $state): array
         ]],
         'holding a pass the buyer already has' => ['USD', [['product' => 'viewing-room-pass']]],
         'holding two passes on one line' => ['USD', [['product' => 'viewing-room-pass', 'quantity' => 2]]],
+        'holding three of a reading on one line' => ['USD', [['product' => 'one-card', 'quantity' => 3]]],
         'holding two passes across the basket' => ['USD', [
             ['product' => 'viewing-room-pass'],
             ['product' => 'viewing-room-pass'],
@@ -131,7 +137,7 @@ function aBasketThatIs(string $state): array
 
 dataset('basket states', [
     'a basket anybody can buy',
-    'buying several of something you can buy several of',
+    'buying several of something as several lines',
     'asking a question of something that takes one',
     'buying a pass and a reading together',
     'naming a product nobody seeded',
@@ -144,6 +150,7 @@ dataset('basket states', [
     'gifting a pass',
     'holding a pass the buyer already has',
     'holding two passes on one line',
+    'holding three of a reading on one line',
     'holding two passes across the basket',
 ]);
 

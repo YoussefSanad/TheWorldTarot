@@ -87,7 +87,9 @@ it('adds a basket up across several lines', function () {
 
     $this->postJson('/api/v1/orders', orderPayload([
         'lines' => [
-            ['product' => 'one-card', 'quantity' => 2],
+            // Two of a reading is two lines since #151 (28 December 2026).
+            ['product' => 'one-card'],
+            ['product' => 'one-card'],
             ['product' => 'three-card'],
         ],
     ]))
@@ -581,9 +583,10 @@ it('goes on selling readings to somebody who holds the pass', function () {
     pass();
 
     // The rule is about the pass and nothing else. A reading can be bought as
-    // often as anybody likes, including several at once.
+    // often as anybody likes, including several at once, as several lines
+    // since #151 (28 December 2026).
     $this->actingAs(Customer::factory()->withViewingRoomAccess()->create(), 'web')
-        ->postJson('/api/v1/orders', orderPayload(['lines' => [['product' => 'one-card', 'quantity' => 3]]]))
+        ->postJson('/api/v1/orders', orderPayload(['lines' => array_fill(0, 3, ['product' => 'one-card'])]))
         ->assertCreated()
         ->assertJsonPath('total_amount', 7500);
 });
@@ -724,7 +727,7 @@ it('asks the customers table nothing for a basket that grants no access', functi
 
     // Built before the log is on, because finding the products is not the
     // question and happens either way.
-    $basket = Basket::forGuest('jennifer@example.com', 'USD', [['product' => 'one-card', 'quantity' => 2]]);
+    $basket = Basket::forGuest('jennifer@example.com', 'USD', [['product' => 'one-card'], ['product' => 'one-card']]);
 
     DB::enableQueryLog();
 

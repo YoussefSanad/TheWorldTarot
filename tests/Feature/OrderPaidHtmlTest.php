@@ -182,7 +182,8 @@ it('repeats the box for every line and totals an order carrying more than one', 
     $html = htmlBodySent();
 
     // **The design draws one product and an order carries up to ten.** Both
-    // boxes, the quantity that is not one, and a total, because a receipt for
+    // boxes, the quantity that is not one (no new order can hold one since
+    // #151, 28 December 2026, and older orders still render theirs), and a total, because a receipt for
     // three readings that shows the price of one is wrong in the direction that
     // costs money.
     // 5200 once and 12000 twice, so the boxes read $52.00 and $240.00 and the

@@ -77,6 +77,9 @@ class StoreOrderRequest extends FormRequest
 
             'lines' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'lines.*.product' => ['required', Rule::enum(ProductKey::class)],
+            // Only the shape. **One per line is a basket rule since #151**
+            // (`Rules::oneOfAnythingPerLine`), stated once so the seam refuses
+            // it too; the ceiling here just keeps a nonsense number out.
             'lines.*.quantity' => ['sometimes', 'integer', 'min:1', 'max:10'],
             'lines.*.question' => ['sometimes', 'nullable', 'string', 'max:2000'],
 
