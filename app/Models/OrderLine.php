@@ -108,15 +108,30 @@ class OrderLine extends Model
     /**
      * What has been asked off this line.
      *
-     * **Not one.** `readings.order_line_id` is deliberately not unique: a line
+     * ~~**Not one.** `readings.order_line_id` is deliberately not unique: a line
      * is one product at one price and nothing promises it is asked about
-     * exactly once.
+     * exactly once.~~ **At most one since 27 December 2026, #141**:
+     * `readings.order_line_id` is unique, because the One Card pick promises a
+     * repeat ask returns the same reading (ADR 0007). Still a `HasMany`, so no
+     * caller changes in a schema ticket; turning it into a `HasOne` is a
+     * refactor with nothing riding on it.
      *
      * @return HasMany<Reading, $this>
      */
     public function readings(): HasMany
     {
         return $this->hasMany(Reading::class);
+    }
+
+    /**
+     * The reading link minted for this line at settlement, if it is a paid One
+     * Card line. #141, ADR 0007 (#140).
+     *
+     * @return HasOne<ReadingLink, $this>
+     */
+    public function readingLink(): HasOne
+    {
+        return $this->hasOne(ReadingLink::class);
     }
 
     /**

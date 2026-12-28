@@ -31,8 +31,10 @@ return new class extends Migration
             // reason: deleting the record of a purchase must fail loudly rather
             // than quietly orphan the work that was bought.
             //
-            // Not unique. A line is one product at one price, and nothing here
-            // promises it is asked about exactly once.
+            // ~~Not unique. A line is one product at one price, and nothing here
+            // promises it is asked about exactly once.~~ **Made unique on
+            // 27 December 2026 by `2026_12_26_000000_the_one_card_experience`**,
+            // #141, which says why.
             $table->foreignId('order_line_id')->constrained()->restrictOnDelete();
 
             // Where it came from. Null on a self-purchase, and null on every
